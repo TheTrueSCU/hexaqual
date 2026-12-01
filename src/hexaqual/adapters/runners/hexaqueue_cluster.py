@@ -416,45 +416,96 @@ class HexaqueueClusterRunnerAdapter(TestingRunnerPort):
                 else [None]
             )
             for op_idx, op_shard in enumerate(op_shard_list):
-                cmd, args = self._build_mutation_command(
-                    package_dir=package_dir,
-                    engine=engine,
-                    reset_cache=reset_cache and idx == 0 and op_idx == 0,
-                    workers=workers,
-                    numprocesses=numprocesses,
-                    batch_size=batch_size,
-                    report_file=report_file,
-                    target_files=group if group else None,
-                    operators=op_shard,
-                    mutant_timeout=mutant_timeout,
-                    prescan_workers=prescan_workers,
-                    coverage_timeout=coverage_timeout,
+                job_specs.append(
+                    self._build_single_mutation_job_spec(
+                        run_id=run_id,
+                        package_dir=package_dir,
+                        rel_cwd=rel_cwd,
+                        collateral_id=collateral_id,
+                        engine=engine,
+                        reset_cache=reset_cache and idx == 0 and op_idx == 0,
+                        workers=workers,
+                        numprocesses=numprocesses,
+                        batch_size=batch_size,
+                        report_file=report_file,
+                        target_files=group if group else None,
+                        operators=op_shard,
+                        mutant_timeout=mutant_timeout,
+                        prescan_workers=prescan_workers,
+                        coverage_timeout=coverage_timeout,
+                        idx=idx,
+                        op_idx=op_idx,
+                        has_op_shards=len(op_shard_list) > 1,
+                    )
                 )
 
-                suffix = f"{idx}-op{op_idx}" if len(op_shard_list) > 1 else str(idx)
-                job_spec: dict[str, Any] = {
-                    "id": f"job-{run_id}-{package_dir.name}-{suffix}",
-                    "run_id": run_id,
-                    "name": f"mutation-{package_dir.name}-batch-{suffix}",
-                    "command": cmd,
-                    "args": args,
-                    "env": {
-                        "PYTHONUNBUFFERED": "1",
-                        "HEXAQUEUE_CWD": str(rel_cwd),
-                    },
-                    "resources": {"cpus": 2, "ram_mb": 2048},
-                    "tags": [
-                        f"package:{package_dir.name}",
-                        f"owner:{self._user_id}",
-                        "type:mutation",
-                    ],
-                    "user": self._user_id,
-                }
-                if collateral_id:
-                    job_spec["collateral_ids"] = [collateral_id]
-                job_specs.append(job_spec)
-
         return job_specs
+
+    def _build_single_mutation_job_spec(
+        self,
+        *,
+        run_id: str,
+        package_dir: Path,
+        rel_cwd: Path,
+        collateral_id: str | None,
+        engine: MutationEngine,
+        reset_cache: bool,
+        workers: int | str | None,
+        numprocesses: int | str | None,
+        batch_size: int | None,
+        report_file: Path | None,
+        target_files: list[str] | None,
+        operators: list[str] | None,
+        mutant_timeout: int | None,
+        prescan_workers: int | None,
+        coverage_timeout: int | None,
+        idx: int,
+        op_idx: int,
+        has_op_shards: bool,
+    ) -> dict[str, Any]:
+        """Build a single mutation JobSpec dictionary for a slice/operator shard."""
+        cmd, args = self._build_mutation_command(
+            package_dir=package_dir,
+            engine=engine,
+            reset_cache=reset_cache,
+            workers=workers,
+            numprocesses=numprocesses,
+            batch_size=batch_size,
+            report_file=report_file,
+            target_files=target_files,
+            operators=operators,
+            mutant_timeout=mutant_timeout,
+            prescan_workers=prescan_workers,
+            coverage_timeout=coverage_timeout,
+        )
+        suffix = f"{idx}-op{op_idx}" if has_op_shards else str(idx)
+        group_path = (
+            ["packages", package_dir.name, f"batch-{idx}"]
+            if has_op_shards
+            else ["packages", package_dir.name]
+        )
+        job_spec: dict[str, Any] = {
+            "id": f"job-{run_id}-{package_dir.name}-{suffix}",
+            "run_id": run_id,
+            "name": f"mutation-{package_dir.name}-batch-{suffix}",
+            "command": cmd,
+            "args": args,
+            "group_path": group_path,
+            "env": {
+                "PYTHONUNBUFFERED": "1",
+                "HEXAQUEUE_CWD": str(rel_cwd),
+            },
+            "resources": {"cpus": 2, "ram_mb": 2048},
+            "tags": [
+                f"package:{package_dir.name}",
+                f"owner:{self._user_id}",
+                "type:mutation",
+            ],
+            "user": self._user_id,
+        }
+        if collateral_id:
+            job_spec["collateral_ids"] = [collateral_id]
+        return job_spec
 
     def run_mutation_testing(
         self,

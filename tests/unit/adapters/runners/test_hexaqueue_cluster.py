@@ -1174,6 +1174,7 @@ def test_run_mutation_testing_heavy_file_operator_subsharding(tmp_path: Path) ->
     assert light_code == 0
     light_jobs = submitted_payloads[0]["jobs"]
     assert len(light_jobs) == 1
+    assert light_jobs[0]["group_path"] == ["packages", "heavy_pkg"]
     assert not any(a.startswith("--gremlin-operators=") for a in light_jobs[0]["args"])
 
 
@@ -1219,6 +1220,7 @@ def test_expand_operator_shards_multi_file_slice_with_heavy_file(tmp_path: Path)
     assert len(mixed_jobs) == 4
     seen_ops: list[str] = []
     for job in mixed_jobs:
+        assert job["group_path"] == ["packages", "mixed_pkg", "batch-0"]
         args = job["args"]
         target_arg = next(a for a in args if a.startswith("--gremlin-targets="))
         assert "src/mixed_pkg/heavy_mod.py" in target_arg
@@ -1241,6 +1243,7 @@ def test_expand_operator_shards_multi_file_slice_with_heavy_file(tmp_path: Path)
         targets=["src/mixed_pkg/tiny_helper.py", "src/mixed_pkg/other_light.py"],
     )
     assert len(light_jobs) == 1
+    assert light_jobs[0]["group_path"] == ["packages", "mixed_pkg"]
     assert not any(a.startswith("--gremlin-operators=") for a in light_jobs[0]["args"])
 
 
