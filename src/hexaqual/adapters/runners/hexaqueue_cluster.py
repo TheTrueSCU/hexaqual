@@ -788,8 +788,59 @@ class HexaqueueClusterRunnerAdapter(TestingRunnerPort):
             if not current or current == run_id:
                 self._run_id_file.unlink()
 
+    def _is_async_mode(self) -> bool:
+        """Return True when ``HEXAQUEUE_ACTION_MODE`` requests async submission."""
+        return os.environ.get("HEXAQUEUE_ACTION_MODE", "sync").strip().lower() == "async"
+
+    def _register_github_callback(self, client: httpx.Client, run_id: str) -> bool:
+        """Register GitHub correlation metadata for async completion callbacks.
+
+        Args:
+            client: Active HTTP client targeting the cluster controller.
+            run_id: Accepted Hexaqueue run identifier.
+
+        Returns:
+            True if callback registration succeeded or no GitHub correlation
+            metadata was present; False if the server rejected registration.
+        """
+        repo = os.environ.get("HEXAQUEUE_GH_REPOSITORY", "").strip()
+        head_sha = os.environ.get("HEXAQUEUE_GH_HEAD_SHA", "").strip()
+        gh_run_id = os.environ.get("HEXAQUEUE_GH_RUN_ID", "").strip()
+        if not (repo and head_sha and gh_run_id):
+            return True
+
+        callback_payload: dict[str, Any] = {
+            "repository": repo,
+            "head_sha": head_sha,
+            "gh_run_id": gh_run_id,
+            "callback_kind": (
+                os.environ.get("HEXAQUEUE_GH_CALLBACK_KIND", "repository_dispatch").strip()
+                or "repository_dispatch"
+            ),
+        }
+        pr_raw = os.environ.get("HEXAQUEUE_GH_PR_NUMBER", "").strip()
+        if pr_raw.isdigit():
+            callback_payload["pr_number"] = int(pr_raw)
+
+        callback_url = f"{self._cluster_url}/v1/runs/{run_id}/callbacks/github"
+        try:
+            resp = client.post(callback_url, json=callback_payload, headers=self._get_headers())
+        except httpx.HTTPError as exc:
+            self._err_console.print(
+                f"[yellow]Async callback registration failed ({exc}); falling back to sync polling.[/yellow]"
+            )
+            return False
+
+        if resp.status_code not in (200, 201, 202, 204):
+            self._err_console.print(
+                f"[yellow]Async callback registration returned HTTP {resp.status_code}; "
+                "falling back to sync polling.[/yellow]"
+            )
+            return False
+        return True
+
     def _submit_and_stream(self, run_id: str, payload: dict[str, Any]) -> int:
-        """Submit run specification to Hexaqueue and stream progress to completion."""
+        """Submit run specification to Hexaqueue and stream progress (or exit early in async mode)."""
         client = self._build_client()
         should_close = self._client is None
         submit_url = f"{self._cluster_url}/v1/runs"
@@ -819,6 +870,12 @@ class HexaqueueClusterRunnerAdapter(TestingRunnerPort):
             submitted = True
             self._write_active_run_id(run_id)
             self._emit_step_summary(run_id, payload)
+            if self._is_async_mode() and self._register_github_callback(client, run_id):
+                self._console.print(
+                    f"[bold green]Async mode active:[/bold green] {run_id} submitted; exiting without polling."
+                )
+                exit_code = 0
+                return 0
             exit_code = self._stream_run_progress(client=client, run_id=run_id)
             return exit_code
         finally:
