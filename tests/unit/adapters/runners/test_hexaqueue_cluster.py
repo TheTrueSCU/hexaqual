@@ -1460,3 +1460,75 @@ def test_stream_read_timeout_bounded_by_overall_timeout() -> None:
     code_long = adapter_long._stream_run_progress(mock_client, "run-long-to")
     assert code_long == 0
     assert captured_timeouts[1].read == 15.0
+
+
+def test_submit_and_stream_async_mode_registers_callback_and_exits_zero(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify HEXAQUEUE_ACTION_MODE=async registers callback and skips SSE polling."""
+    monkeypatch.setenv("HEXAQUEUE_ACTION_MODE", "async")
+    monkeypatch.setenv("HEXAQUEUE_GH_REPOSITORY", "TheTrueSCU/hexaqueue")
+    monkeypatch.setenv("HEXAQUEUE_GH_HEAD_SHA", "a" * 40)
+    monkeypatch.setenv("HEXAQUEUE_GH_RUN_ID", "99999")
+    monkeypatch.setenv("HEXAQUEUE_GH_PR_NUMBER", "263")
+
+    posted: list[tuple[str, dict[str, object]]] = []
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        posted.append((request.url.path, json.loads(request.content.decode("utf-8"))))
+        return httpx.Response(status_code=201)
+
+    client = httpx.Client(
+        base_url="http://cluster.local:8000",
+        transport=httpx.MockTransport(_handler),
+    )
+    adapter = HexaqueueClusterRunnerAdapter(
+        cluster_url="http://cluster.local:8000",
+        http_client=client,
+        console=Console(quiet=True),
+    )
+
+    with patch.object(
+        adapter, "_stream_run_progress", side_effect=AssertionError("should not poll")
+    ):
+        rc = adapter._submit_and_stream("run-async-1", {"run_id": "run-async-1", "jobs": []})
+
+    assert rc == 0
+    assert len(posted) == 2
+    assert posted[0][0] == "/v1/runs"
+    assert posted[1][0] == "/v1/runs/run-async-1/callbacks/github"
+    assert posted[1][1]["pr_number"] == 263
+    assert posted[1][1]["callback_kind"] == "repository_dispatch"
+
+
+def test_submit_and_stream_async_mode_falls_back_to_sync_when_callback_unsupported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify 404 on /callbacks/github falls back to synchronous SSE polling."""
+    monkeypatch.setenv("HEXAQUEUE_ACTION_MODE", "async")
+    monkeypatch.setenv("HEXAQUEUE_GH_REPOSITORY", "TheTrueSCU/hexaqueue")
+    monkeypatch.setenv("HEXAQUEUE_GH_HEAD_SHA", "b" * 40)
+    monkeypatch.setenv("HEXAQUEUE_GH_RUN_ID", "88888")
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/callbacks/github"):
+            return httpx.Response(status_code=404)
+        return httpx.Response(status_code=201)
+
+    client = httpx.Client(
+        base_url="http://cluster.local:8000",
+        transport=httpx.MockTransport(_handler),
+    )
+    adapter = HexaqueueClusterRunnerAdapter(
+        cluster_url="http://cluster.local:8000",
+        http_client=client,
+        console=Console(quiet=True),
+    )
+
+    with patch.object(adapter, "_stream_run_progress", return_value=0) as mock_stream:
+        rc = adapter._submit_and_stream("run-async-fb", {"run_id": "run-async-fb", "jobs": []})
+
+    assert rc == 0
+    assert mock_stream.call_count == 1
