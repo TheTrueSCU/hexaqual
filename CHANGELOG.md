@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.13.2 (2026-12-03)
+
+### Features & Improvements
+* **Async Hexaqueue CI Submission (`HEXAQUEUE_ACTION_MODE=async`, #80)**:
+  - Added `HEXAQUEUE_ACTION_MODE=async` support to `HexaqueueClusterRunnerAdapter._submit_and_stream`, registering GitHub correlation metadata (`HEXAQUEUE_GH_REPOSITORY`, `HEXAQUEUE_GH_HEAD_SHA`, `HEXAQUEUE_GH_RUN_ID`, `HEXAQUEUE_GH_PR_NUMBER`, `HEXAQUEUE_GH_CALLBACK_KIND`) via `POST /v1/runs/{run_id}/callbacks/github` and exiting `0` immediately without SSE polling.
+  - Falls back cleanly to synchronous SSE polling if callback registration returns HTTP 404/error or encounters a transport failure.
+* **Hierarchical `group_path` Emission for Cluster Mutation Jobs (#77)**:
+  - Updated `HexaqueueClusterRunnerAdapter._build_mutation_job_specs` to emit `group_path` segments for single-package and operator-sharded mutation jobs.
+
 ## v0.13.1 (2026-11-26)
 
 ### Bug Fixes
