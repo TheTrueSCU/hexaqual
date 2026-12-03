@@ -85,6 +85,11 @@ from hexaqual.cli.test import (
     test_run,
     test_snapshot,
 )
+from hexaqual.cli.workflows import (
+    workflows_app,
+    workflows_check,
+    workflows_test,
+)
 
 __all__ = [
     "agents_app",
@@ -153,6 +158,9 @@ __all__ = [
     "test_run",
     "test_snapshot",
     "version",
+    "workflows_app",
+    "workflows_check",
+    "workflows_test",
 ]
 
 app = typer.Typer(
@@ -180,6 +188,7 @@ app.add_typer(docs_app)
 app.add_typer(refactor_app)
 app.add_typer(hooks_app)
 app.add_typer(iac_app)
+app.add_typer(workflows_app)
 
 
 @app.command()

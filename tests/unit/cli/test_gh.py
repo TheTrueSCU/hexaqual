@@ -272,3 +272,32 @@ def test_gh_ci_duration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
             assert res_pr.exit_code == 0
             assert mock_pr.called
             assert "PR status dashboard comment updated on PR #123" in res_pr.stdout
+
+
+def test_gh_labels_sync_unauthenticated() -> None:
+    """Verify gh labels sync skips gracefully when unauthenticated unless --strict."""
+    with patch("hexaqual.adapters.github.client.get_github_token", return_value=None):
+        res = runner.invoke(gh_app, ["labels", "sync"])
+        res_strict = runner.invoke(gh_app, ["labels", "sync", "--strict"])
+    assert res.exit_code == 0
+    assert res_strict.exit_code == 1
+
+
+def test_gh_labels_sync_authenticated() -> None:
+    """Verify gh labels sync dispatches SyncLabelsCommand when authenticated."""
+    mock_bus = MagicMock()
+    mock_report = MagicMock()
+    mock_report.skipped_reason = None
+    mock_report.items = ()
+    mock_bus.dispatch.return_value = mock_report
+    with (
+        patch("hexaqual.adapters.github.client.get_github_token", return_value="ghp_test"),
+        patch("hexaqual.infra.bootstrap.create_governance_bus", return_value=mock_bus),
+        patch("hexaqual.adapters.presenters.github.create_github_presenter") as mock_create_pres,
+    ):
+        mock_pres = MagicMock()
+        mock_pres.present_label_sync.return_value = 0
+        mock_create_pres.return_value = mock_pres
+        res = runner.invoke(gh_app, ["labels", "sync", "--owner", "TheTrueSCU", "--repo", "demo"])
+    assert res.exit_code == 0
+    mock_pres.present_label_sync.assert_called_once_with(mock_report)

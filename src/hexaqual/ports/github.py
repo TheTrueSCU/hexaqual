@@ -15,6 +15,8 @@ from hexaqual.domain.github import (
     ChecksReport,
     CodeScanningReport,
     ExaminePrReport,
+    LabelSpec,
+    LabelSyncReport,
     PrSummary,
     RepoStatus,
     ReviewThread,
@@ -137,6 +139,38 @@ class GitHubApiPort(Protocol):
             List of workflow run summary dictionaries.
         """
 
+    def list_labels(
+        self,
+        owner: str | None = None,
+        repo: str | None = None,
+    ) -> list[LabelSpec]:
+        """List existing labels on the target GitHub repository.
+
+        Args:
+            owner: Optional repository owner override.
+            repo: Optional repository name override.
+
+        Returns:
+            List of LabelSpec models currently defined on the repository.
+        """
+
+    def ensure_label(
+        self,
+        label: LabelSpec,
+        owner: str | None = None,
+        repo: str | None = None,
+    ) -> str:
+        """Create or update a repository label idempotently.
+
+        Args:
+            label: Desired LabelSpec definition.
+            owner: Optional repository owner override.
+            repo: Optional repository name override.
+
+        Returns:
+            Status string: ``'created'``, ``'updated'``, or ``'unchanged'``.
+        """
+
 
 class GitHubPresenterPort(ABC):
     """Abstract port interface for presenting GitHub inspection diagnostics."""
@@ -191,6 +225,17 @@ class GitHubPresenterPort(ABC):
 
         Args:
             report: CodeScanningReport domain model.
+
+        Returns:
+            Exit code (0 for success).
+        """
+
+    @abstractmethod
+    def present_label_sync(self, report: LabelSyncReport) -> int:
+        """Render repository label synchronization results.
+
+        Args:
+            report: LabelSyncReport domain model.
 
         Returns:
             Exit code (0 for success).

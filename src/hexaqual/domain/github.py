@@ -184,6 +184,65 @@ class ExaminePrReport:
     failed_logs: dict[str, str] | None = None
 
 
+@dataclass(frozen=True)
+class LabelSpec:
+    """Declarative GitHub repository label specification.
+
+    Args:
+        name: Label name (e.g. ``ci:local-only``).
+        color: 6-character hex color without leading ``#``.
+        description: Human-readable label description.
+    """
+
+    name: str
+    color: str
+    description: str
+
+
+DEFAULT_CI_LABELS: tuple[LabelSpec, ...] = (
+    LabelSpec(
+        name="ci:local-only",
+        color="fbca04",
+        description="Run CI locally on GitHub-hosted runners only, skipping remote Hexaqueue cluster",
+    ),
+    LabelSpec(
+        name="ci:skip-mutation",
+        color="d93f0b",
+        description="Skip mutation verification on this PR",
+    ),
+    LabelSpec(
+        name="ci:sync",
+        color="0e8a16",
+        description="Force synchronous Hexaqueue CI mode",
+    ),
+    LabelSpec(
+        name="ci:async",
+        color="1d76db",
+        description="Force asynchronous Hexaqueue CI mode with ci-finalize callback",
+    ),
+)
+
+
+@dataclass(frozen=True)
+class LabelSyncItem:
+    """Result for a single synchronized GitHub label."""
+
+    name: str
+    status: str
+    color: str
+    description: str
+
+
+@dataclass(frozen=True)
+class LabelSyncReport:
+    """Report summarizing idempotent GitHub label synchronization."""
+
+    owner: str
+    repo: str
+    items: tuple[LabelSyncItem, ...] = ()
+    skipped_reason: str | None = None
+
+
 # CQRS Commands
 
 
@@ -222,17 +281,29 @@ class InspectSecurityCommentsCommand(Command):
     pr_number: int
 
 
+class SyncLabelsCommand(Command):
+    """Command requesting idempotent synchronization of repository labels."""
+
+    labels: tuple[LabelSpec, ...] = DEFAULT_CI_LABELS
+    owner: str | None = None
+    repo: str | None = None
+
+
 __all__ = [
     "AlertSeverity",
     "CheckRunFinding",
     "ChecksReport",
     "CodeScanningReport",
+    "DEFAULT_CI_LABELS",
     "ExaminePrCommand",
     "ExaminePrReport",
     "InspectChecksCommand",
     "InspectCodeScanningCommand",
     "InspectRepoCommand",
     "InspectSecurityCommentsCommand",
+    "LabelSpec",
+    "LabelSyncItem",
+    "LabelSyncReport",
     "OutputFormat",
     "PrSummary",
     "RepoStatus",
@@ -240,4 +311,5 @@ __all__ = [
     "ReviewThread",
     "SecurityAlert",
     "SecurityCommentsReport",
+    "SyncLabelsCommand",
 ]

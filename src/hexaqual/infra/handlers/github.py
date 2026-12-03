@@ -20,8 +20,11 @@ from hexaqual.domain.github import (
     InspectCodeScanningCommand,
     InspectRepoCommand,
     InspectSecurityCommentsCommand,
+    LabelSyncItem,
+    LabelSyncReport,
     RepoStatus,
     SecurityCommentsReport,
+    SyncLabelsCommand,
 )
 from hexaqual.ports.github import GitHubApiPort
 
@@ -31,6 +34,7 @@ __all__ = [
     "InspectCodeScanningHandler",
     "InspectRepoHandler",
     "InspectSecurityCommentsHandler",
+    "SyncLabelsHandler",
 ]
 
 
@@ -277,3 +281,43 @@ class InspectSecurityCommentsHandler:
             pr_number=command.pr_number,
             threads=summary.review_threads,
         )
+
+
+class SyncLabelsHandler:
+    """Handler synchronizing repository GitHub labels idempotently."""
+
+    def __init__(self, client: GitHubApiPort) -> None:
+        """Initialize handler with GitHub API client port.
+
+        Args:
+            client: GitHubApiPort adapter instance.
+        """
+        self._client = client
+
+    def handle(self, command: SyncLabelsCommand) -> LabelSyncReport:
+        """Handle SyncLabelsCommand.
+
+        Args:
+            command: SyncLabelsCommand specifying labels and optional owner/repo.
+
+        Returns:
+            LabelSyncReport summarizing created, updated, and unchanged labels.
+        """
+        owner = command.owner or getattr(self._client, "owner", "TheTrueSCU")
+        repo = command.repo or getattr(self._client, "repo", "unknown")
+        items: list[LabelSyncItem] = []
+        for spec in command.labels:
+            status = self._client.ensure_label(
+                spec,
+                owner=command.owner,
+                repo=command.repo,
+            )
+            items.append(
+                LabelSyncItem(
+                    name=spec.name,
+                    status=status,
+                    color=spec.color,
+                    description=spec.description,
+                )
+            )
+        return LabelSyncReport(owner=owner, repo=repo, items=tuple(items))

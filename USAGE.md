@@ -63,6 +63,7 @@ Usage: hexaqual [OPTIONS] COMMAND [ARGS]...
 │             message standards.                                               │
 │ iac         Auto-detecting IaC linting, formatting, and misconfiguration     │
 │             scanning.                                                        │
+│ workflows   Validate GitHub Actions workflows and composite actions.         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -108,10 +109,16 @@ Usage: hexaqual agents check [OPTIONS]
      Deterministic pre-commit and CI verification gate.
 
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --target  -t      <path>  Target repository root or .agents directory.       │
-│ --format  -f      <str>   Output format (table, json, markdown).             │
-│                           [default: table]                                   │
-│ --help            <bool>  Show this message and exit.                        │
+│ --target       -t                      <path>  Target repository root or     │
+│                                                .agents directory.            │
+│ --format       -f                      <str>   Output format (table, json,   │
+│                                                markdown).                    │
+│                                                [default: table]              │
+│ --sync-labels      --no-sync-labels    <bool>  Also provision standard ci:*  │
+│                                                GitHub labels when online and │
+│                                                authenticated.                │
+│                                                [default: sync-labels]        │
+│ --help                                 <bool>  Show this message and exit.   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -132,9 +139,14 @@ Usage: hexaqual agents list [OPTIONS]
      Informational inspection command for developers and AI agents.
 
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --format  -f      <str>   Output format (table, json, markdown).             │
-│                           [default: table]                                   │
-│ --help            <bool>  Show this message and exit.                        │
+│ --format       -f                      <str>   Output format (table, json,   │
+│                                                markdown).                    │
+│                                                [default: table]              │
+│ --sync-labels      --no-sync-labels    <bool>  Also provision standard ci:*  │
+│                                                GitHub labels when online and │
+│                                                authenticated.                │
+│                                                [default: sync-labels]        │
+│ --help                                 <bool>  Show this message and exit.   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -160,12 +172,19 @@ Usage: hexaqual agents sync [OPTIONS]
  hexaflow-*).
 
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --target   -t      <path>  Target repository root or .agents directory.      │
-│ --dry-run          <bool>  Simulate synchronization without writing files to │
-│                            disk.                                             │
-│ --format   -f      <str>   Output format (table, json, markdown).            │
-│                            [default: table]                                  │
-│ --help             <bool>  Show this message and exit.                       │
+│ --target       -t                      <path>  Target repository root or     │
+│                                                .agents directory.            │
+│ --dry-run                              <bool>  Simulate synchronization      │
+│                                                without writing files to      │
+│                                                disk.                         │
+│ --format       -f                      <str>   Output format (table, json,   │
+│                                                markdown).                    │
+│                                                [default: table]              │
+│ --sync-labels      --no-sync-labels    <bool>  Also provision standard ci:*  │
+│                                                GitHub labels when online and │
+│                                                authenticated.                │
+│                                                [default: sync-labels]        │
+│ --help                                 <bool>  Show this message and exit.   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -681,6 +700,7 @@ Usage: hexaqual gh [OPTIONS] COMMAND [ARGS]...
 │                GitHub GraphQL.                                               │
 │ ci-duration    Analyze CI pipeline execution durations and render historical │
 │                Mermaid trend charts.                                         │
+│ labels         Manage repository GitHub labels (e.g. ci:* override labels).  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -820,6 +840,21 @@ Usage: hexaqual gh codeql [OPTIONS]
 │                            markdown).                                        │
 │                            [default: table]                                  │
 │ --help             <bool>  Show this message and exit.                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+#### `hexaqual gh labels`
+
+```text
+Usage: hexaqual gh labels [OPTIONS] COMMAND [ARGS]...
+
+ Manage repository GitHub labels (e.g. ci:* override labels).
+
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --help        <bool>  Show this message and exit.                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Commands ───────────────────────────────────────────────────────────────────╮
+│ sync  Idempotently provision standard ``ci:*`` PR override labels on GitHub. │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -2577,5 +2612,83 @@ Usage: hexaqual version [OPTIONS]
 
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
 │ --help        <bool>  Show this message and exit.                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+### `hexaqual workflows`
+
+```text
+Usage: hexaqual workflows [OPTIONS] COMMAND [ARGS]...
+
+ Validate GitHub Actions workflows and composite actions.
+
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --help        <bool>  Show this message and exit.                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Commands ───────────────────────────────────────────────────────────────────╮
+│ check  Lint GitHub Actions workflows and composite actions using             │
+│        ``actionlint``.                                                       │
+│ test   Run the 4-tier local GitHub Actions validation pyramid.               │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+#### `hexaqual workflows check`
+
+```text
+Usage: hexaqual workflows check [OPTIONS] [paths]...
+
+ Lint GitHub Actions workflows and composite actions using ``actionlint``.
+
+ Args:
+     paths: Optional explicit workflow file paths.
+     strict: Fail instead of skipping when ``actionlint`` is missing.
+     format_type: Output presentation format.
+
+ Raises:
+     typer.Exit: If workflow linting fails.
+
+ Notes/Architectural Intent:
+     Fast zero-Docker pre-commit and Stage 1 CI gate analogous to ``hexaqual
+ iac check``.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────╮
+│   paths...      <list[Path]>  Optional workflow or action YAML files to lint │
+│                               (defaults to all discovered).                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --strict          <bool>  Fail instead of skipping if actionlint is not      │
+│                           installed.                                         │
+│ --format  -f      <str>   Output presentation format (table, rich, json,     │
+│                           markdown, auto).                                   │
+│                           [default: table]                                   │
+│ --help            <bool>  Show this message and exit.                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+#### `hexaqual workflows test`
+
+```text
+Usage: hexaqual workflows test [OPTIONS]
+
+ Run the 4-tier local GitHub Actions validation pyramid.
+
+ Args:
+     tier: Tier selector(s) (defaults to ``logic,lint,graph``).
+     test_path: Optional pytest paths (defaults to ``tests/ci`` and
+ ``tests/github``).
+
+ Raises:
+     typer.Exit: If any requested tier fails.
+
+ Notes/Architectural Intent:
+     Generalizes ``hexaqueue#257`` into a reusable cross-repo workflow test
+ runner.
+
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --tier             <list[str]>  Validation tier(s) to run: logic, lint,      │
+│                                 graph, deep, or all.                         │
+│ --test-path        <list[str]>  Pytest directories containing                │
+│                                 workflow/action tests.                       │
+│ --help             <bool>       Show this message and exit.                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```

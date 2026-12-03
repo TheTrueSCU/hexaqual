@@ -9,8 +9,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import httpx
+
 from hexaqual.adapters.agents.fs import FileSystemAgentAssetAdapter
+from hexaqual.adapters.github.client import (
+    GitHubHttpAdapter,
+    get_current_repo,
+    get_github_token,
+)
 from hexaqual.adapters.presenters.agents import create_agent_presenter
+from hexaqual.domain.github import DEFAULT_CI_LABELS
 from hexaqual.ports.agents import AgentAssetPort, AgentPresenterPort
 
 __all__ = [
@@ -20,12 +28,28 @@ __all__ = [
 ]
 
 
+def _sync_ci_labels_best_effort(dest: Path) -> None:
+    """Best-effort idempotent sync of standard ``ci:*`` GitHub labels when online & authenticated."""
+    if not (dest / ".git").exists():
+        return
+    try:
+        if not get_github_token():
+            return
+        owner, repo = get_current_repo()
+        with GitHubHttpAdapter(owner=owner, repo=repo) as client:
+            for spec in DEFAULT_CI_LABELS:
+                client.ensure_label(spec, owner=owner, repo=repo)
+    except (httpx.HTTPError, OSError, RuntimeError):
+        return
+
+
 def sync_agents_command(
     target_dir: Path | None = None,
     dry_run: bool = False,
     format_type: str = "table",
     presenter: AgentPresenterPort | None = None,
     adapter: AgentAssetPort | None = None,
+    sync_labels: bool = True,
 ) -> int:
     """Execute synchronization of managed agent guardrails to target repository.
 
@@ -51,7 +75,10 @@ def sync_agents_command(
     report = asset_adapter.sync_assets(target_dir=dest, dry_run=dry_run)
 
     active_presenter = presenter or create_agent_presenter(format_type=format_type)
-    return active_presenter.present_sync(report)
+    exit_code = active_presenter.present_sync(report)
+    if exit_code == 0 and not dry_run and sync_labels:
+        _sync_ci_labels_best_effort(dest)
+    return exit_code
 
 
 def check_agents_command(

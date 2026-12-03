@@ -52,3 +52,9 @@ repos:
         stages: [pre-push]
         always_run: true
         pass_filenames: false
+      - id: hexaqual-workflows
+        name: hexaqual GitHub Actions workflow lint (actionlint)
+        entry: uv run hexaqual workflows check
+        language: system
+        files: ^(\.github/workflows/.*\.ya?ml|\.github/actions/.*/action\.ya?ml|action\.ya?ml)$
+        pass_filenames: true

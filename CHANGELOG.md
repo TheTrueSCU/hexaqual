@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## v0.14.0 (2026-12-03)
+
+### Features & Improvements
+* **GitHub Actions Workflow Linting & Dry-Run Test Harness (#79)**:
+  - Added `hexaqual workflows check` (auto-detecting `actionlint` + `shellcheck` gate) and `hexaqual workflows test` (4-tier local CI validation pyramid: `logic`, `lint`, `graph`, `deep`).
+  - Exported reusable `WorkflowTestCase`, `BlastRadiusScenario`, `evaluate_workflow_cases`, `extract_path_filter_regexes`, and `run_workflow_tiers` helpers for downstream `tests/ci/test_workflows.py` suites.
+  - Added the `hexaqual-workflows` pre-commit hook to `.pre-commit-hooks.yaml` and fixed `actionlint`/`shellcheck` findings in `.github/workflows/release.yml`.
+* **`ci:*` Label Provisioning & `mutate-plan` `ci:skip-mutation` Short-Circuit (#82)**:
+  - Added idempotent `hexaqual gh labels sync` (and best-effort label sync during `hexaqual agents sync` when online & authenticated) to provision `ci:local-only`, `ci:skip-mutation`, `ci:sync`, and `ci:async`.
+  - Updated `.github/actions/mutate-plan/action.yml` to detect `ci:skip-mutation` PR labels, emit a `> [!WARNING]` step summary callout, and output `has_affected=false` + `matrix={"include":[]}` immediately.
+* **Reusable Hermetic GitHub Pytest Fixtures**:
+  - Exposed `github_api` (`FakeGitHubApiClient`), `github_event`, and `github_actions_env` (`GitHubActionsEnv`) via `pytest11` (`hexaqual.adapters.testing.github_fixtures`).
+
 ## v0.13.2 (2026-12-03)
 
 ### Features & Improvements
