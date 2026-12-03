@@ -67,6 +67,3 @@ For testing `.github/workflows/*.yml` and `action.yml` across the 4-tier validat
 - **`hexaqual workflows check`**: Fast `actionlint` + `shellcheck` gate (and `hexaqual-workflows` pre-commit hook).
 - **`hexaqual workflows test --tier logic,lint,graph`**: Runs Tier 1 (`blast_radius`), Tier 2 (`actionlint`), Tier 3 (`wrkflw validate` + `pytest tests/ci tests/github`), and optional Tier 4 (`act -n` / `wrkflw run --runtime emulation`).
 - **Reusable Python API**: `WorkflowTestCase`, `BlastRadiusScenario`, `evaluate_workflow_cases()`, `extract_path_filter_regexes()`, and `run_workflow_tiers()` in `hexaqual.domain.workflows` and `hexaqual.adapters.runners.workflows_runner`.
-
-> [!NOTE]
-> `synthetic_workspace` and `runner` in `tests/integration/conftest.py` remain internal to Hexaqual's own integration suite to avoid fixture name collisions in downstream repositories.
