@@ -1,6 +1,6 @@
 [project]
 name = "hexaqual"
-version = "0.13.2"
+version = "0.14.0"
 description = "Universal Python quality gates, architectural boundary enforcement, and release engineering toolchain."
 readme = "README.md"
 license = "Apache-2.0"
@@ -18,6 +18,7 @@ dependencies = [
     "inline-snapshot>=0.35.4",
     "libcst>=1.9.0",
     "pydantic>=2.10.0",
+    "pytest>=8.0.0",
     "pytest-archon>=0.0.7",
     "pyyaml>=6.0.0",
     "rich>=13.9.0",
@@ -122,6 +123,9 @@ extra-paths = ["src"]
 
 [project.scripts]
 hexaqual = "hexaqual.cli.main:app"
+
+[project.entry-points."pytest11"]
+hexaqual = "hexaqual.adapters.testing.github_fixtures"
 
 [tool.importlinter]
 root_packages = ["hexaqual"]

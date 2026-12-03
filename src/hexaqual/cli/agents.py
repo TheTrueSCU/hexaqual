@@ -42,6 +42,11 @@ def agents_sync(
     format_type: str = typer.Option(
         "table", "--format", "-f", help="Output format (table, json, markdown)."
     ),
+    sync_labels: bool = typer.Option(
+        True,
+        "--sync-labels/--no-sync-labels",
+        help="Also provision standard ci:* GitHub labels when online and authenticated.",
+    ),
 ) -> None:
     """Synchronize universal rules, workflows, and skills to target repository.
 
@@ -61,6 +66,7 @@ def agents_sync(
         target_dir=target,
         dry_run=dry_run,
         format_type=format_type,
+        sync_labels=sync_labels,
     )
     if exit_code != 0:
         raise typer.Exit(code=exit_code)
@@ -73,6 +79,11 @@ def agents_check(
     ),
     format_type: str = typer.Option(
         "table", "--format", "-f", help="Output format (table, json, markdown)."
+    ),
+    sync_labels: bool = typer.Option(
+        True,
+        "--sync-labels/--no-sync-labels",
+        help="Also provision standard ci:* GitHub labels when online and authenticated.",
     ),
 ) -> None:
     """Check whether managed .agents assets in target repository match hexaqual.
@@ -99,6 +110,11 @@ def agents_check(
 def agents_list(
     format_type: str = typer.Option(
         "table", "--format", "-f", help="Output format (table, json, markdown)."
+    ),
+    sync_labels: bool = typer.Option(
+        True,
+        "--sync-labels/--no-sync-labels",
+        help="Also provision standard ci:* GitHub labels when online and authenticated.",
     ),
 ) -> None:
     """List all universal agent rules, workflows, and skills bundled in hexaqual.

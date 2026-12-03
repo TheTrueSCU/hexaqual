@@ -23,6 +23,7 @@ from hexaqual.domain.github import (
     ChecksReport,
     CodeScanningReport,
     ExaminePrReport,
+    LabelSyncReport,
     OutputFormat,
     RepoStatus,
     SecurityCommentsReport,
@@ -125,6 +126,25 @@ class RichGitHubPresenterAdapter(GitHubPresenterPort):
             self._console.print(f"[dim]... and {len(report.alerts) - 50} more alerts[/dim]")
         return 0
 
+    def present_label_sync(self, report: LabelSyncReport) -> int:
+        """Render repository label synchronization results."""
+        if report.skipped_reason:
+            self._console.print(f"[yellow]⚠️ Skipped label sync: {report.skipped_reason}[/yellow]")
+            return 0
+        table = Table(
+            title=f"[bold cyan]GitHub CI Labels Sync ({report.owner}/{report.repo})[/bold cyan]",
+            show_header=True,
+            header_style="bold magenta",
+        )
+        table.add_column("Label", style="bold")
+        table.add_column("Status", width=12)
+        table.add_column("Color", width=10)
+        table.add_column("Description")
+        for item in report.items:
+            table.add_row(item.name, item.status, f"#{item.color}", item.description)
+        self._console.print(table)
+        return 0
+
 
 class JsonGitHubPresenterAdapter(GitHubPresenterPort):
     """Machine-readable JSON presenter for GitHub findings."""
@@ -182,6 +202,11 @@ class JsonGitHubPresenterAdapter(GitHubPresenterPort):
         if report.single_alert:
             data["single_alert"] = asdict(report.single_alert)
         self._console.print_json(data=data)
+        return 0
+
+    def present_label_sync(self, report: LabelSyncReport) -> int:
+        """Output label sync results as JSON."""
+        self._console.print_json(data=asdict(report))
         return 0
 
 
@@ -318,6 +343,24 @@ class MarkdownGitHubPresenterAdapter(GitHubPresenterPort):
         for a in report.alerts[:50]:
             lines.append(
                 f"| `{a.rule_id}` | `{a.severity}` | `{a.path}:{a.start_line}` | {a.rule_description[:60]} |"
+            )
+        self._console.print("\n".join(lines))
+        return 0
+
+    def present_label_sync(self, report: LabelSyncReport) -> int:
+        """Format label sync results as Markdown."""
+        if report.skipped_reason:
+            self._console.print(f"> [!NOTE]\n> Skipped label sync: {report.skipped_reason}")
+            return 0
+        lines = [
+            f"# GitHub CI Labels Sync (`{report.owner}/{report.repo}`)",
+            "",
+            "| Label | Status | Color | Description |",
+            "| :--- | :--- | :--- | :--- |",
+        ]
+        for item in report.items:
+            lines.append(
+                f"| `{item.name}` | `{item.status}` | `#{item.color}` | {item.description} |"
             )
         self._console.print("\n".join(lines))
         return 0

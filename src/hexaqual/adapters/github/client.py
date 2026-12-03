@@ -8,12 +8,13 @@ import os
 import shutil
 import subprocess
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import httpx
 
 from hexaqual.domain.github import (
     CheckRunFinding,
+    LabelSpec,
     PrSummary,
     RepoStatus,
     ReviewComment,
@@ -544,8 +545,75 @@ class GitHubHttpAdapter(GitHubApiPort):
             for r in data
         ]
 
+    def list_labels(
+        self,
+        owner: str | None = None,
+        repo: str | None = None,
+    ) -> list[LabelSpec]:
+        """List existing labels on the target GitHub repository."""
+        target_owner = owner or self.owner
+        target_repo = repo or self.repo
+        resp = self._client.get(
+            f"/repos/{target_owner}/{target_repo}/labels",
+            params={"per_page": 100},
+        )
+        if resp.status_code != 200:
+            resp.raise_for_status()
+        return [
+            LabelSpec(
+                name=str(item.get("name", "")),
+                color=str(item.get("color", "")).lstrip("#").lower(),
+                description=str(item.get("description") or ""),
+            )
+            for item in resp.json()
+            if item.get("name")
+        ]
+
+    def ensure_label(
+        self,
+        label: LabelSpec,
+        owner: str | None = None,
+        repo: str | None = None,
+    ) -> str:
+        """Create or update a repository label idempotently."""
+        target_owner = owner or self.owner
+        target_repo = repo or self.repo
+        desired_color = label.color.lstrip("#").lower()
+        encoded_name = quote(label.name, safe="")
+        get_resp = self._client.get(f"/repos/{target_owner}/{target_repo}/labels/{encoded_name}")
+        if get_resp.status_code == 200:
+            existing = get_resp.json()
+            existing_color = str(existing.get("color", "")).lstrip("#").lower()
+            existing_desc = str(existing.get("description") or "")
+            if existing_color == desired_color and existing_desc == label.description:
+                return "unchanged"
+            patch_resp = self._client.patch(
+                f"/repos/{target_owner}/{target_repo}/labels/{encoded_name}",
+                json={
+                    "new_name": label.name,
+                    "color": desired_color,
+                    "description": label.description,
+                },
+            )
+            if patch_resp.status_code not in (200, 201):
+                patch_resp.raise_for_status()
+            return "updated"
+
+        create_resp = self._client.post(
+            f"/repos/{target_owner}/{target_repo}/labels",
+            json={
+                "name": label.name,
+                "color": desired_color,
+                "description": label.description,
+            },
+        )
+        if create_resp.status_code not in (200, 201):
+            create_resp.raise_for_status()
+        return "created"
+
 
 __all__ = [
+    "get_current_repo",
     "get_github_token",
     "GitHubHttpAdapter",
 ]

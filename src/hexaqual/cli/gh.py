@@ -19,10 +19,12 @@ __all__ = [
     "gh_ci_duration",
     "gh_code_scanning",
     "gh_codeql",
+    "gh_labels_sync",
     "gh_pr",
     "gh_repo",
     "gh_resolve",
     "gh_security",
+    "labels_app",
 ]
 
 gh_app = typer.Typer(
@@ -30,6 +32,12 @@ gh_app = typer.Typer(
     help="GitHub repository, PR, and security examination.",
     no_args_is_help=True,
 )
+labels_app = typer.Typer(
+    name="labels",
+    help="Manage repository GitHub labels (e.g. ci:* override labels).",
+    no_args_is_help=True,
+)
+gh_app.add_typer(labels_app, name="labels")
 
 
 @gh_app.command("pr")
@@ -425,3 +433,82 @@ def gh_ci_duration(
                 )
             else:
                 console.print(f"[yellow]⚠ Could not update PR comment on PR #{clean_pr}[/yellow]")
+
+
+@labels_app.command("sync")
+def gh_labels_sync(
+    owner: str | None = typer.Option(
+        None, "--owner", help="Optional GitHub repository owner override."
+    ),
+    repo: str | None = typer.Option(
+        None, "--repo", help="Optional GitHub repository name override."
+    ),
+    strict: bool = typer.Option(
+        False,
+        "--strict",
+        help="Fail instead of skipping gracefully when offline or unauthenticated.",
+    ),
+    format_type: str = typer.Option("auto", "-f", "--format", help="Output format."),
+) -> None:
+    """Idempotently provision standard ``ci:*`` PR override labels on GitHub.
+
+    Args:
+        owner: Optional repository owner override.
+        repo: Optional repository name override.
+        strict: If True, exit non-zero when unauthenticated or offline.
+        format_type: Output presentation format.
+
+    Raises:
+        typer.Exit: If strict mode is enabled and label sync fails.
+
+    Notes/Architectural Intent:
+        Ensures ``ci:local-only``, ``ci:skip-mutation``, ``ci:sync``, and
+        ``ci:async`` exist on the target repository without manual setup.
+    """
+    import httpx
+
+    from hexaqual.adapters.github.client import (
+        GitHubHttpAdapter,
+        get_current_repo,
+        get_github_token,
+    )
+    from hexaqual.adapters.presenters.github import create_github_presenter
+    from hexaqual.adapters.workspace import get_repo_root
+    from hexaqual.domain.github import LabelSyncReport, SyncLabelsCommand
+    from hexaqual.infra.bootstrap import create_governance_bus
+
+    presenter = create_github_presenter(output_format=format_type)
+    default_owner, default_repo = get_current_repo()
+    target_owner = owner or default_owner
+    target_repo = repo or default_repo
+
+    if not get_github_token():
+        report = LabelSyncReport(
+            owner=target_owner,
+            repo=target_repo,
+            skipped_reason="No GitHub token found (set GITHUB_TOKEN or authenticate via gh CLI).",
+        )
+        presenter.present_label_sync(report)
+        if strict:
+            raise typer.Exit(code=1)
+        return
+
+    root = get_repo_root()
+    try:
+        with GitHubHttpAdapter(owner=target_owner, repo=target_repo) as client:
+            bus = create_governance_bus(github_client=client, repo_root=root)
+            report = bus.dispatch(SyncLabelsCommand(owner=target_owner, repo=target_repo))
+    except (httpx.HTTPError, OSError, RuntimeError) as exc:
+        report = LabelSyncReport(
+            owner=target_owner,
+            repo=target_repo,
+            skipped_reason=f"GitHub API unavailable ({exc}).",
+        )
+        presenter.present_label_sync(report)
+        if strict:
+            raise typer.Exit(code=1) from exc
+        return
+
+    exit_code = presenter.present_label_sync(report) or 0
+    if exit_code != 0:
+        raise typer.Exit(code=exit_code)

@@ -26,6 +26,9 @@ from hexaqual.adapters.runners.subprocess_runner import (
 from hexaqual.adapters.runners.testing_runner import (
     SubprocessTestingRunnerAdapter,
 )
+from hexaqual.adapters.runners.workflows_runner import (
+    SubprocessWorkflowAuditorAdapter,
+)
 from hexaqual.domain.analysis import (
     FuzzRunCommand,
     ScanCodeQlCommand,
@@ -50,10 +53,12 @@ from hexaqual.domain.github import (
     InspectCodeScanningCommand,
     InspectRepoCommand,
     InspectSecurityCommentsCommand,
+    LabelSpec,
     PrSummary,
     RepoStatus,
     ReviewThread,
     SecurityAlert,
+    SyncLabelsCommand,
 )
 from hexaqual.domain.governance import (
     AuditComplexityCommand,
@@ -87,6 +92,7 @@ from hexaqual.domain.testing import (
     RunImpactedTestsCommand,
     RunMutationTestsCommand,
 )
+from hexaqual.domain.workflows import RunWorkflowAuditCommand
 from hexaqual.infra.dispatcher import CommandDispatcher
 from hexaqual.infra.handlers.analysis import (
     FuzzRunHandler,
@@ -111,6 +117,7 @@ from hexaqual.infra.handlers.github import (
     InspectCodeScanningHandler,
     InspectRepoHandler,
     InspectSecurityCommentsHandler,
+    SyncLabelsHandler,
 )
 from hexaqual.infra.handlers.governance import (
     AuditComplexityHandler,
@@ -144,6 +151,7 @@ from hexaqual.infra.handlers.testing import (
     RunImpactedTestsHandler,
     RunMutationTestsHandler,
 )
+from hexaqual.infra.handlers.workflows import RunWorkflowAuditHandler
 from hexaqual.ports.dependencies import DependencyAuditorPort
 from hexaqual.ports.github import GitHubApiPort
 from hexaqual.ports.governance import ToolRunnerPort
@@ -195,6 +203,17 @@ class _LazyGitHubClient(GitHubApiPort):
 
     def get_workflow_runs(self, branch: str | None = None, limit: int = 5) -> list[dict[str, Any]]:
         return self._get_client().get_workflow_runs(branch=branch, limit=limit)
+
+    def list_labels(self, owner: str | None = None, repo: str | None = None) -> list[LabelSpec]:
+        return self._get_client().list_labels(owner=owner, repo=repo)
+
+    def ensure_label(
+        self,
+        label: LabelSpec,
+        owner: str | None = None,
+        repo: str | None = None,
+    ) -> str:
+        return self._get_client().ensure_label(label, owner=owner, repo=repo)
 
 
 def create_governance_bus(
@@ -313,6 +332,9 @@ def create_governance_bus(
     inspect_security_comments_handler = InspectSecurityCommentsHandler(actual_github_client)
     registry.register(InspectSecurityCommentsCommand, inspect_security_comments_handler.handle)
 
+    sync_labels_handler = SyncLabelsHandler(actual_github_client)
+    registry.register(SyncLabelsCommand, sync_labels_handler.handle)
+
     # 6. Register PyPI release handlers
     check_pypi_handler = CheckPyPiReleasesHandler(actual_pypi_client)
     registry.register(CheckPyPiReleasesCommand, check_pypi_handler.handle)
@@ -359,5 +381,10 @@ def create_governance_bus(
 
     run_iac_handler = RunIacAuditHandler(actual_iac_auditor)
     registry.register(RunIacAuditCommand, run_iac_handler.handle)
+
+    # 11. Register GitHub Actions workflow auditing handler
+    workflow_auditor = SubprocessWorkflowAuditorAdapter()
+    run_workflow_handler = RunWorkflowAuditHandler(workflow_auditor)
+    registry.register(RunWorkflowAuditCommand, run_workflow_handler.handle)
 
     return bus

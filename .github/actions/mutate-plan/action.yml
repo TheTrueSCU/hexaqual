@@ -48,7 +48,21 @@ runs:
         PLAN_ROOT: ${{ inputs.root }}
         PLAN_SLICES: ${{ inputs.slices }}
         PLAN_MAX_WEIGHT: ${{ inputs.max-weight }}
+        HAS_SKIP_MUTATION: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:skip-mutation') }}
       run: |
+        if [ "${HAS_SKIP_MUTATION}" = "true" ]; then
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "> [!WARNING]"
+              echo "> **\`ci:skip-mutation\` label active** — skipping AST mutation planning and \`mutation-verification\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          {
+            echo "has_affected=false"
+            echo 'matrix={"include":[]}'
+          } >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
         BASE_REF="${PLAN_BASE_REF:-${GITHUB_BASE_REF:-main}}"
         ARGS=(
           mutate plan

@@ -31,6 +31,12 @@ class DummyGitHubAdapter:
     def get_workflow_runs(self, branch=None, limit=5):
         pass
 
+    def list_labels(self, owner=None, repo=None):
+        pass
+
+    def ensure_label(self, label, owner=None, repo=None):
+        pass
+
 
 class DummyGitHubPresenter(GitHubPresenterPort):
     def present_pr_summary(self, report):
@@ -46,6 +52,9 @@ class DummyGitHubPresenter(GitHubPresenterPort):
         return 0
 
     def present_code_scanning(self, report):
+        return 0
+
+    def present_label_sync(self, report):
         return 0
 
 

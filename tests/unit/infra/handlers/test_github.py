@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from hexaqual.domain.github import (
+    DEFAULT_CI_LABELS,
     CheckRunFinding,
     ChecksReport,
     CodeScanningReport,
@@ -22,6 +23,7 @@ from hexaqual.domain.github import (
     ReviewThread,
     SecurityAlert,
     SecurityCommentsReport,
+    SyncLabelsCommand,
 )
 from hexaqual.infra.handlers.github import (
     ExaminePrHandler,
@@ -29,6 +31,7 @@ from hexaqual.infra.handlers.github import (
     InspectCodeScanningHandler,
     InspectRepoHandler,
     InspectSecurityCommentsHandler,
+    SyncLabelsHandler,
 )
 
 
@@ -330,3 +333,15 @@ def test_inspect_security_comments_handler(mock_client: MagicMock) -> None:
     assert len(report.threads) == 1
     assert report.threads[0].id == "thread-1"
     mock_client.get_pr_summary.assert_called_once_with(77)
+
+
+def test_sync_labels_handler(mock_client: MagicMock) -> None:
+    """Verify SyncLabelsHandler ensures each requested label idempotently."""
+    mock_client.ensure_label.return_value = "created"
+    handler = SyncLabelsHandler(mock_client)
+    report = handler.handle(SyncLabelsCommand(owner="TheTrueSCU", repo="hexaqual"))
+
+    assert report.owner == "TheTrueSCU"
+    assert report.repo == "hexaqual"
+    assert len(report.items) == len(DEFAULT_CI_LABELS)
+    assert all(item.status == "created" for item in report.items)

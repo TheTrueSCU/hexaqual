@@ -123,3 +123,11 @@
   language: system
   files: (\.tf|\.tfvars|\.hcl|Dockerfile.*|\.dockerfile|\.sh|\.bash|Chart\.yaml|values\.yaml)$
   pass_filenames: false
+
+- id: hexaqual-workflows
+  name: hexaqual GitHub Actions workflow lint (actionlint)
+  description: Validate GitHub Actions workflows and composite actions via actionlint + shellcheck
+  entry: uv run hexaqual workflows check
+  language: system
+  files: ^(\.github/workflows/.*\.ya?ml|\.github/actions/.*/action\.ya?ml|action\.ya?ml)$
+  pass_filenames: true
