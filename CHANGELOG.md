@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.14.1 (2026-12-04)
+
+### Features & Improvements
+* **Unified `HEXAQUEUE_RUN_ID` & Pytest `group_path` (#78)**:
+  - Updated `HexaqueueClusterRunnerAdapter.run_mutation_testing` and `execute_pytest` to honor `HEXAQUEUE_RUN_ID` when set, collecting CI matrix jobs under a single unified Hexaqueue run.
+  - Scoped `execute_pytest` job IDs by package (`job-<run_id>-<pkg_name>-0`) and emitted `group_path: ["packages", pkg_name]` to prevent ID collisions across packages sharing one run.
+
 ## v0.14.0 (2026-12-03)
 
 ### Features & Improvements
