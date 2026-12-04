@@ -11,6 +11,7 @@ from __future__ import annotations
 import io
 import json
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -1573,3 +1574,53 @@ def test_submit_and_stream_async_mode_transport_error_and_no_gh_env(
     )
     rc2 = adapter2._submit_and_stream("run-async-nogh", {"run_id": "run-async-nogh", "jobs": []})
     assert rc2 == 0
+
+
+def test_execute_mutation_and_pytest_honor_hexaqueue_run_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify HEXAQUEUE_RUN_ID overrides generated run IDs in mutation and pytest execution."""
+    pkg_dir = tmp_path / "packages" / "demo_pkg"
+    (pkg_dir / "src" / "demo_pkg").mkdir(parents=True)
+    (pkg_dir / "src" / "demo_pkg" / "mod.py").write_text("X = 1\n", encoding="utf-8")
+
+    monkeypatch.setenv("HEXAQUEUE_RUN_ID", "github-action-987654")
+    captured_payloads: list[dict[str, Any]] = []
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/runs" and request.method == "POST":
+            captured_payloads.append(json.loads(request.content.decode("utf-8")))
+            return httpx.Response(status_code=201, json={"run_id": "github-action-987654"})
+        if request.url.path.endswith("/stream"):
+            return httpx.Response(
+                status_code=200,
+                text='data: {"state": "DONE", "outcome": "COMPLETED"}\n\n',
+            )
+        return httpx.Response(status_code=404)
+
+    client = httpx.Client(
+        base_url="http://cluster.local:8000",
+        transport=httpx.MockTransport(_handler),
+    )
+    adapter = HexaqueueClusterRunnerAdapter(
+        cluster_url="http://cluster.local:8000",
+        http_client=client,
+        console=Console(quiet=True),
+    )
+
+    mut_rc = adapter.run_mutation_testing(package_dir=pkg_dir, engine=MutationEngine.GREMLINS)
+    assert mut_rc == 0
+    pytest_rc = adapter.execute_pytest(test_nodes=["tests/unit"], cwd=pkg_dir)
+    assert pytest_rc == 0
+
+    assert len(captured_payloads) == 2
+    mut_payload, test_payload = captured_payloads
+    assert mut_payload["run_spec"]["id"] == "github-action-987654"
+    assert mut_payload["run_spec"]["name"] == "CI Run [github-action-987654]"
+    assert all(job["run_id"] == "github-action-987654" for job in mut_payload["jobs"])
+
+    assert test_payload["run_spec"]["id"] == "github-action-987654"
+    assert test_payload["run_spec"]["name"] == "CI Run [github-action-987654]"
+    assert test_payload["jobs"][0]["id"] == "job-github-action-987654-demo_pkg-0"
+    assert test_payload["jobs"][0]["run_id"] == "github-action-987654"
+    assert test_payload["jobs"][0]["group_path"] == ["packages", "demo_pkg"]
