@@ -560,13 +560,20 @@ class HexaqueueClusterRunnerAdapter(TestingRunnerPort):
         repo_root = self._find_repo_root(first_pkg)
         collateral_id = self._stage_workspace_collateral(client, first_pkg)
 
+        env_run_id = os.environ.get("HEXAQUEUE_RUN_ID", "").strip()
         if len(pkg_list) == 1:
-            run_id = f"mut-{first_pkg.name}-{uuid4().hex[:8]}"
-            run_name = f"Mutation Testing [{first_pkg.name}]"
+            run_id = env_run_id or f"mut-{first_pkg.name}-{uuid4().hex[:8]}"
+            run_name = (
+                f"CI Run [{env_run_id}]" if env_run_id else f"Mutation Testing [{first_pkg.name}]"
+            )
             tags = [f"package:{first_pkg.name}", "type:mutation"]
         else:
-            run_id = f"mut-multi-{uuid4().hex[:8]}"
-            run_name = f"Mutation Testing [{len(pkg_list)} packages]"
+            run_id = env_run_id or f"mut-multi-{uuid4().hex[:8]}"
+            run_name = (
+                f"CI Run [{env_run_id}]"
+                if env_run_id
+                else f"Mutation Testing [{len(pkg_list)} packages]"
+            )
             tags = ["type:mutation", *(f"package:{p.name}" for p in pkg_list)]
 
         all_job_specs: list[dict[str, Any]] = []
@@ -628,7 +635,9 @@ class HexaqueueClusterRunnerAdapter(TestingRunnerPort):
             and returns the resulting outcome code.
         """
         pkg_name = cwd.name if cwd else "workspace"
-        run_id = f"test-{pkg_name}-{uuid4().hex[:8]}"
+        env_run_id = os.environ.get("HEXAQUEUE_RUN_ID", "").strip()
+        run_id = env_run_id or f"test-{pkg_name}-{uuid4().hex[:8]}"
+        run_name = f"CI Run [{env_run_id}]" if env_run_id else f"Pytest Suite [{pkg_name}]"
         all_args = list(test_nodes)
         if extra_args:
             all_args.extend(extra_args)
@@ -658,11 +667,12 @@ class HexaqueueClusterRunnerAdapter(TestingRunnerPort):
             rel_cwd = target_dir
 
         job_spec: dict[str, Any] = {
-            "id": f"job-{run_id}-0",
+            "id": f"job-{run_id}-{pkg_name}-0",
             "run_id": run_id,
             "name": f"pytest-{pkg_name}",
             "command": "pytest",
             "args": all_args,
+            "group_path": ["packages", pkg_name],
             "env": {
                 "PYTHONUNBUFFERED": "1",
                 "HEXAQUEUE_CWD": str(rel_cwd),
@@ -677,7 +687,7 @@ class HexaqueueClusterRunnerAdapter(TestingRunnerPort):
         submission_payload = {
             "run_spec": {
                 "id": run_id,
-                "name": f"Pytest Suite [{pkg_name}]",
+                "name": run_name,
                 "tags": [f"package:{pkg_name}", "type:test"],
             },
             "jobs": [job_spec],
