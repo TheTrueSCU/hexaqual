@@ -35,6 +35,7 @@ When re-anchoring, consult these canonical sources on disk:
 - **`docs/decisions.md`**: The authoritative index of Architectural Decision Records (ADRs), detailing what was chosen, the underlying invariant, and **which alternatives were rejected and why**.
 - **`.agents/rules/`**: Active guardrails for hexagonal boundaries, docstrings, testing rigor, and security.
 - **`AGENTS.md`**: Monorepo standards, developer commands, and active package inventories.
+- **`graphify-out/`**: If present, query the static AST knowledge graph (`graphify query "<concept>"`) to verify topological dependencies and call paths.
 
 ---
 
