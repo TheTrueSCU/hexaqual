@@ -1624,3 +1624,59 @@ def test_execute_mutation_and_pytest_honor_hexaqueue_run_id(
     assert test_payload["jobs"][0]["id"] == "job-github-action-987654-demo_pkg-0"
     assert test_payload["jobs"][0]["run_id"] == "github-action-987654"
     assert test_payload["jobs"][0]["group_path"] == ["packages", "demo_pkg"]
+
+
+def test_mutation_job_ids_disambiguate_distinct_targets(tmp_path: Path) -> None:
+    """Verify _build_mutation_job_spec hashes target_files to prevent matrix Job ID collisions."""
+    pkg_dir = tmp_path / "packages" / "demo_pkg"
+    pkg_dir.mkdir(parents=True)
+    adapter = HexaqueueClusterRunnerAdapter(
+        cluster_url="http://localhost:8000",
+        console=Console(quiet=True),
+    )
+
+    job_a = adapter._build_single_mutation_job_spec(
+        run_id="github-action-42",
+        package_dir=pkg_dir,
+        rel_cwd=Path("packages/demo_pkg"),
+        collateral_id=None,
+        engine=MutationEngine.GREMLINS,
+        reset_cache=False,
+        workers=None,
+        numprocesses=None,
+        batch_size=10,
+        report_file=None,
+        target_files=["src/demo_pkg/a.py"],
+        operators=None,
+        mutant_timeout=None,
+        prescan_workers=None,
+        coverage_timeout=None,
+        idx=0,
+        op_idx=0,
+        has_op_shards=False,
+    )
+    job_b = adapter._build_single_mutation_job_spec(
+        run_id="github-action-42",
+        package_dir=pkg_dir,
+        rel_cwd=Path("packages/demo_pkg"),
+        collateral_id=None,
+        engine=MutationEngine.GREMLINS,
+        reset_cache=False,
+        workers=None,
+        numprocesses=None,
+        batch_size=10,
+        report_file=None,
+        target_files=["src/demo_pkg/b.py"],
+        operators=None,
+        mutant_timeout=None,
+        prescan_workers=None,
+        coverage_timeout=None,
+        idx=0,
+        op_idx=0,
+        has_op_shards=False,
+    )
+    id_a = job_a["id"]
+    id_b = job_b["id"]
+    assert id_a != id_b
+    assert id_a.startswith("job-github-action-42-demo_pkg-")
+    assert id_b.startswith("job-github-action-42-demo_pkg-")

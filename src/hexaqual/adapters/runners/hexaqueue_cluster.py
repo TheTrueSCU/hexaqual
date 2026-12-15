@@ -11,6 +11,7 @@ Notes/Architectural Intent:
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import logging
 import os
@@ -478,16 +479,23 @@ class HexaqueueClusterRunnerAdapter(TestingRunnerPort):
             prescan_workers=prescan_workers,
             coverage_timeout=coverage_timeout,
         )
-        suffix = f"{idx}-op{op_idx}" if has_op_shards else str(idx)
+        base_suffix = f"{idx}-op{op_idx}" if has_op_shards else str(idx)
+        if target_files:
+            target_digest = hashlib.sha256(
+                "|".join(sorted(target_files)).encode("utf-8")
+            ).hexdigest()[:8]
+            id_suffix = f"{target_digest}-{base_suffix}"
+        else:
+            id_suffix = base_suffix
         group_path = (
             ["packages", package_dir.name, f"batch-{idx}"]
             if has_op_shards
             else ["packages", package_dir.name]
         )
         job_spec: dict[str, Any] = {
-            "id": f"job-{run_id}-{package_dir.name}-{suffix}",
+            "id": f"job-{run_id}-{package_dir.name}-{id_suffix}",
             "run_id": run_id,
-            "name": f"mutation-{package_dir.name}-batch-{suffix}",
+            "name": f"mutation-{package_dir.name}-batch-{base_suffix}",
             "command": cmd,
             "args": args,
             "group_path": group_path,
