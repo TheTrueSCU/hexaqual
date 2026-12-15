@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.14.2 (2026-12-15)
+
+### Fixes & Improvements
+* **Disambiguate Cluster Mutation Job IDs by Target Files**:
+  - Updated `HexaqueueClusterRunnerAdapter._build_single_mutation_job_spec` to include an 8-character SHA-256 digest of `sorted(target_files)` in the cluster Job ID (`job-<run_id>-<pkg>-<digest>-<idx>`), preventing `400 Job ID already registered` collisions when CI matrix splits multiple modified files in the same package under one `HEXAQUEUE_RUN_ID`.
+* **Agent Guardrails Cleanup**:
+  - Fixed stale `hexaqual imports check` command reference to `uv run hexaqual deps linter` in `hexaqual-boundaries.md` and trimmed redundant prose.
+  - Added `graphify-out/` query guidance to `hexaqual-reanchoring.md`.
+  - Removed already-enforced `UP007`/`UP045`/`UP046`/`UP047`/`RUF013` bullets from `hexaqual-typing.md`.
+
 ## v0.14.1 (2026-12-04)
 
 ### Features & Improvements
