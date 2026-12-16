@@ -1680,3 +1680,27 @@ def test_mutation_job_ids_disambiguate_distinct_targets(tmp_path: Path) -> None:
     assert id_a != id_b
     assert id_a.startswith("job-github-action-42-demo_pkg-")
     assert id_b.startswith("job-github-action-42-demo_pkg-")
+
+
+def test_cluster_runner_attaches_github_oidc_header(monkeypatch: Any) -> None:
+    """Verify HexaqueueClusterRunnerAdapter attaches X-Hexaqueue-GitHub-OIDC in Actions."""
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://oidc.example.com/token")
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "gha-req-tok")
+    monkeypatch.setenv("HEXAQUEUE_GITHUB_OIDC_AUDIENCE", "hexaqueue")
+
+    adapter = HexaqueueClusterRunnerAdapter(
+        cluster_url="https://ctrl.example.com",
+        console=Console(quiet=True),
+    )
+
+    fake_resp = MagicMock()
+    fake_resp.status_code = 200
+    fake_resp.json.return_value = {"value": "signed.oidc.jwt"}
+
+    with patch(
+        "hexaqual.adapters.runners.hexaqueue_cluster.httpx.get", return_value=fake_resp
+    ) as mock_get:
+        headers = adapter._get_headers()
+
+    assert headers["X-Hexaqueue-GitHub-OIDC"] == "signed.oidc.jwt"
+    mock_get.assert_called_once()

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.14.3 (2026-12-15)
+
+### Fixes
+* **GitHub OIDC Submission Attribution in Cluster Runner**:
+  - Updated `HexaqueueClusterRunnerAdapter._get_headers()` to fetch short-lived GitHub Actions OIDC JWTs from `ACTIONS_ID_TOKEN_REQUEST_URL` (`audience=hexaqueue`) and attach `X-Hexaqueue-GitHub-OIDC`, so CI mutation and test runs attribute to the triggering principal instead of `"default"`.
+
 ## v0.14.2 (2026-12-15)
 
 ### Fixes & Improvements

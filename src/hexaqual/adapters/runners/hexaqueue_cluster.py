@@ -138,6 +138,39 @@ class HexaqueueClusterRunnerAdapter(TestingRunnerPort):
                 "Use HTTPS for remote cluster authentication."
             )
 
+    def _fetch_github_oidc_token(self) -> str | None:
+        """Fetch a short-lived GitHub Actions OIDC JWT for submission attribution."""
+        cached = getattr(self, "_cached_github_oidc_token", None)
+        if isinstance(cached, str) and cached:
+            return cached
+        request_url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL", "").strip()
+        request_token = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "").strip()
+        if not request_url or not request_token:
+            return None
+        audience = (
+            os.environ.get("HEXAQUEUE_GITHUB_OIDC_AUDIENCE", "hexaqueue").strip() or "hexaqueue"
+        )
+        separator = "&" if "?" in request_url else "?"
+        target_url = f"{request_url}{separator}audience={urllib.parse.quote(audience, safe='')}"
+        try:
+            resp = httpx.get(
+                target_url,
+                headers={
+                    "Authorization": f"Bearer {request_token}",
+                    "Accept": "application/json",
+                },
+                timeout=10.0,
+            )
+            if resp.status_code == 200:
+                payload = resp.json()
+                token = str(payload.get("value") or "").strip() if isinstance(payload, dict) else ""
+                if token:
+                    self._cached_github_oidc_token = token
+                    return token
+        except (httpx.HTTPError, OSError, ValueError):
+            pass
+        return None
+
     def _get_headers(self) -> dict[str, str]:
         """Construct HTTP request headers for Hexaqueue REST API."""
         headers = {
@@ -152,6 +185,9 @@ class HexaqueueClusterRunnerAdapter(TestingRunnerPort):
             admin_token = os.environ.get("HEXAQUEUE_ADMIN_TOKEN", "").strip()
             if admin_token:
                 headers["X-Hexaqueue-Admin-Token"] = admin_token
+        oidc_token = self._fetch_github_oidc_token()
+        if oidc_token:
+            headers["X-Hexaqueue-GitHub-OIDC"] = oidc_token
         return headers
 
     def _build_client(self) -> httpx.Client:
