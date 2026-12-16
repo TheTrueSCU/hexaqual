@@ -127,8 +127,10 @@ def test_check_tool_availability(tmp_path: Path) -> None:
         }.get(name)
 
     with (
-        patch("hexaqual.adapters.runners.iac_runner.shutil.which", side_effect=_fake_which),
-        patch("hexaqual.adapters.runners.iac_runner.Path.is_file", return_value=True),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which", side_effect=_fake_which
+        ),
+        patch("hexaqual.adapters.runners.iac_runner.discovery.Path.is_file", return_value=True),
     ):
         avail = adapter.check_tool_availability()
 
@@ -149,16 +151,19 @@ def test_run_tofu_fmt_scenarios(tmp_path: Path) -> None:
     res_empty = adapter.run_tofu_fmt(tmp_path, ())
     assert res_empty.status == IacCheckStatus.SKIP
 
-    with patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value=None):
+    with patch("hexaqual.adapters.runners.iac_runner.discovery.shutil.which", return_value=None):
         res_missing = adapter.run_tofu_fmt(tmp_path, (tf_dir,), strict=False)
         assert res_missing.status == IacCheckStatus.SKIP
         res_strict = adapter.run_tofu_fmt(tmp_path, (tf_dir,), strict=True)
         assert res_strict.status == IacCheckStatus.FAIL
 
     with (
-        patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/tofu"),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/tofu",
+        ),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             side_effect=[(0, "", "", 0.02), (0, "", "", 0.02)],
         ) as mock_exec,
     ):
@@ -169,9 +174,12 @@ def test_run_tofu_fmt_scenarios(tmp_path: Path) -> None:
 
     diff_out = "main.tf\n--- old/main.tf\n+++ new/main.tf\n@@ -1 +1 @@\n"
     with (
-        patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/tofu"),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/tofu",
+        ),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             return_value=(3, diff_out, "", 0.03),
         ),
     ):
@@ -189,11 +197,13 @@ def test_run_tofu_validate_scenarios(tmp_path: Path) -> None:
 
     assert adapter.run_tofu_validate(tmp_path, ()).status == IacCheckStatus.SKIP
 
-    with patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value=None):
+    with patch("hexaqual.adapters.runners.iac_runner.discovery.shutil.which", return_value=None):
         assert adapter.run_tofu_validate(tmp_path, (tf_dir,)).status == IacCheckStatus.SKIP
 
     # Uninitialized without --init
-    with patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/tofu"):
+    with patch(
+        "hexaqual.adapters.runners.iac_runner.discovery.shutil.which", return_value="/usr/bin/tofu"
+    ):
         res_uninit = adapter.run_tofu_validate(tmp_path, (tf_dir,), init_tofu=False, strict=False)
         assert res_uninit.status == IacCheckStatus.SKIP
         res_uninit_strict = adapter.run_tofu_validate(
@@ -203,9 +213,12 @@ def test_run_tofu_validate_scenarios(tmp_path: Path) -> None:
 
     # --init failure
     with (
-        patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/tofu"),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/tofu",
+        ),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             return_value=(1, "", "provider error", 0.05),
         ),
     ):
@@ -216,9 +229,12 @@ def test_run_tofu_validate_scenarios(tmp_path: Path) -> None:
     # --init success + validate -json clean
     valid_json = json.dumps({"valid": True, "diagnostics": []})
     with (
-        patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/tofu"),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/tofu",
+        ),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             side_effect=[(0, "", "", 0.1), (0, valid_json, "", 0.05)],
         ),
     ):
@@ -242,9 +258,12 @@ def test_run_tofu_validate_scenarios(tmp_path: Path) -> None:
         }
     )
     with (
-        patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/tofu"),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/tofu",
+        ),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             return_value=(1, invalid_json, "", 0.04),
         ),
     ):
@@ -277,9 +296,12 @@ def test_run_tflint_trivy_checkov(tmp_path: Path) -> None:
         }
     )
     with (
-        patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/tflint"),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/tflint",
+        ),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             return_value=(2, tflint_json, "", 0.03),
         ),
     ):
@@ -316,9 +338,12 @@ def test_run_tflint_trivy_checkov(tmp_path: Path) -> None:
         }
     )
     with (
-        patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/trivy"),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/trivy",
+        ),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             return_value=(1, trivy_json, "", 0.05),
         ),
     ):
@@ -348,9 +373,12 @@ def test_run_tflint_trivy_checkov(tmp_path: Path) -> None:
         ]
     )
     with (
-        patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/checkov"),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/checkov",
+        ),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             return_value=(1, checkov_json, "", 0.1),
         ),
     ):
@@ -375,10 +403,11 @@ def test_run_hadolint_and_shellcheck(tmp_path: Path) -> None:
     )
     with (
         patch(
-            "hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/hadolint"
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/hadolint",
         ),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             return_value=(0, info_json, "", 0.02),
         ),
     ):
@@ -400,10 +429,11 @@ def test_run_hadolint_and_shellcheck(tmp_path: Path) -> None:
     )
     with (
         patch(
-            "hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/hadolint"
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/hadolint",
         ),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             return_value=(1, warn_json, "", 0.02),
         ),
     ):
@@ -425,10 +455,11 @@ def test_run_hadolint_and_shellcheck(tmp_path: Path) -> None:
     )
     with (
         patch(
-            "hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/shellcheck"
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/shellcheck",
         ),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             side_effect=[(1, sc_json, "", 0.02), (0, "[]", "", 0.02)],
         ),
     ):
@@ -502,8 +533,8 @@ def test_iac_runner_missing_binaries_empty_and_malformed_json(tmp_path: Path) ->
 
     # Missing binaries across remaining tools
     with (
-        patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value=None),
-        patch("hexaqual.adapters.runners.iac_runner.Path.is_file", return_value=False),
+        patch("hexaqual.adapters.runners.iac_runner.discovery.shutil.which", return_value=None),
+        patch("hexaqual.adapters.runners.iac_runner.discovery.Path.is_file", return_value=False),
     ):
         assert adapter.run_tflint(tmp_path, (tf_dir,)).status == IacCheckStatus.SKIP
         assert adapter.run_trivy(tmp_path, (tf_dir,)).status == IacCheckStatus.SKIP
@@ -513,9 +544,12 @@ def test_iac_runner_missing_binaries_empty_and_malformed_json(tmp_path: Path) ->
 
     # Fallback errors when subprocess fails with non-JSON stderr, plus clean PASS paths
     with (
-        patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/tool"),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/tool",
+        ),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             side_effect=[
                 (2, "", "tflint crash", 0.01),
                 (0, json.dumps({"issues": [], "errors": []}), "", 0.01),
@@ -536,9 +570,12 @@ def test_iac_runner_missing_binaries_empty_and_malformed_json(tmp_path: Path) ->
     # Tofu validate fallback diagnostic on non-zero exit + bad JSON
     (tf_dir / ".terraform").mkdir()
     with (
-        patch("hexaqual.adapters.runners.iac_runner.shutil.which", return_value="/usr/bin/tofu"),
         patch(
-            "hexaqual.adapters.runners.iac_runner._execute_subprocess",
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/tofu",
+        ),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
             return_value=(1, "", "broken hcl", 0.02),
         ),
     ):

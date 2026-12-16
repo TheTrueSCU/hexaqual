@@ -230,7 +230,7 @@ def test_update_readme_registry_updates_existing(medium_dir: Path) -> None:
 
 def test_publish_or_upload_single_dry_run(article_file: Path) -> None:
     """Dry-run single upload produces action outcome without making HTTP call."""
-    with patch("hexaqual.adapters.publishers.devto._devto_request") as mock_req:
+    with patch("hexaqual.adapters.publishers.devto.client._devto_request") as mock_req:
         slug, msg = publish_or_upload_single(
             str(article_file),
             publish=False,
@@ -269,7 +269,7 @@ def test_record_medium_url(article_file: Path) -> None:
 
 def test_sync_all_links_dry_run(medium_dir: Path) -> None:
     """Sync links in dry run mode returns outcomes without HTTP calls."""
-    with patch("hexaqual.adapters.publishers.devto._devto_request") as mock_req:
+    with patch("hexaqual.adapters.publishers.devto.client._devto_request") as mock_req:
         results = sync_all_links(
             medium_dir,
             api_key="test-key",
@@ -294,7 +294,7 @@ def test_upload_draft_payload_includes_series_and_ai_disclosure(
     payload = _parse_article(article_file.read_text(), article_file)
     payload.front_matter.extra["series"] = "Hexastack Deep Dives"
 
-    with patch("hexaqual.adapters.publishers.devto._devto_request") as mock_devto:
+    with patch("hexaqual.adapters.publishers.devto.client._devto_request") as mock_devto:
         mock_devto.return_value = {"id": 12345}
         res = _upload_draft(payload, "fake-api-key", {})
         assert res["id"] == 12345
@@ -367,7 +367,7 @@ def test_upload_all_drafts(medium_dir: Path) -> None:
 
     # 2. Live mode with mock
     with patch(
-        "hexaqual.adapters.publishers.devto._upload_draft",
+        "hexaqual.adapters.publishers.devto.client._upload_draft",
         return_value={"id": 777},
     ):
         live_results = upload_all_drafts(medium_dir, api_key="dummy", dry_run=False)
