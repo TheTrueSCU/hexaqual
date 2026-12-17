@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import libcst as cst
 from rich.console import Console
@@ -284,7 +284,7 @@ def handle_find_occurrences(args: argparse.Namespace) -> None:
     try:
         res = proj.get_resource(args.file)
         offset = get_offset(Path(args.file), args.line, args.col)
-        name = worder.Worder(res.read()).get_word_at(offset)
+        name = worder.Worder(cast("Any", res).read()).get_word_at(offset)
         pymodule = proj.get_pymodule(res)
         pyname = evaluate.eval_location(pymodule, offset)
 

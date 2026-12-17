@@ -523,7 +523,7 @@ def test_execute_pytest_delegates_to_pytest_hexaqueue_plugin(tmp_path: Path) -> 
     )
     with (
         patch(
-            "hexaqual.adapters.runners.hexaqueue_cluster._is_pytest_hexaqueue_installed",
+            "hexaqual.adapters.runners.hexaqueue_cluster.adapter._is_pytest_hexaqueue_installed",
             return_value=True,
         ),
         patch("subprocess.run", return_value=MagicMock(returncode=0)) as mock_run,
@@ -661,7 +661,7 @@ def test_stage_workspace_collateral_cas_hit(tmp_path: Path) -> None:
     mock_module = MagicMock(GitWorkspaceArchiver=MagicMock(return_value=mock_archiver))
 
     with patch(
-        "hexaqual.adapters.runners.hexaqueue_cluster.optional_dependency",
+        "hexaqual.adapters.runners.hexaqueue_cluster.adapter.optional_dependency",
         return_value=mock_module,
     ):
         col_id = adapter._stage_workspace_collateral(client, tmp_path)
@@ -696,7 +696,7 @@ def test_stage_workspace_collateral_cas_miss_upload(tmp_path: Path) -> None:
     mock_module = MagicMock(GitWorkspaceArchiver=MagicMock(return_value=mock_archiver))
 
     with patch(
-        "hexaqual.adapters.runners.hexaqueue_cluster.optional_dependency",
+        "hexaqual.adapters.runners.hexaqueue_cluster.adapter.optional_dependency",
         return_value=mock_module,
     ):
         col_id = adapter._stage_workspace_collateral(client, tmp_path)
@@ -723,7 +723,7 @@ def test_stage_workspace_collateral_missing_archiver(
     )
 
     with patch(
-        "hexaqual.adapters.runners.hexaqueue_cluster.optional_dependency",
+        "hexaqual.adapters.runners.hexaqueue_cluster.adapter.optional_dependency",
         return_value=None,
     ):
         col_id = adapter._stage_workspace_collateral(client, tmp_path)
@@ -829,7 +829,7 @@ def test_stage_workspace_collateral_exceptions_and_resilience(tmp_path: Path) ->
     adapter = HexaqueueClusterRunnerAdapter(cluster_url="http://cluster.local:8000")
 
     with patch(
-        "hexaqual.adapters.runners.hexaqueue_cluster.optional_dependency",
+        "hexaqual.adapters.runners.hexaqueue_cluster.adapter.optional_dependency",
         return_value=mock_mod_err,
     ):
         res = adapter._stage_workspace_collateral(client, tmp_path)
@@ -851,7 +851,7 @@ def test_stage_workspace_collateral_exceptions_and_resilience(tmp_path: Path) ->
         transport=httpx.MockTransport(mock_cache_err_handler), base_url="http://cluster.local:8000"
     )
     with patch(
-        "hexaqual.adapters.runners.hexaqueue_cluster.optional_dependency",
+        "hexaqual.adapters.runners.hexaqueue_cluster.adapter.optional_dependency",
         return_value=mock_mod_ok,
     ):
         col_res = adapter._stage_workspace_collateral(client_resilient, tmp_path)
@@ -870,7 +870,7 @@ def test_stage_workspace_collateral_exceptions_and_resilience(tmp_path: Path) ->
         base_url="http://cluster.local:8000",
     )
     with patch(
-        "hexaqual.adapters.runners.hexaqueue_cluster.optional_dependency",
+        "hexaqual.adapters.runners.hexaqueue_cluster.adapter.optional_dependency",
         return_value=mock_mod_ok,
     ):
         fail_res = adapter._stage_workspace_collateral(client_upload_err, tmp_path)
@@ -1407,7 +1407,9 @@ def test_cancel_remote_run_retries_with_fresh_client_on_transport_error() -> Non
         cluster_url="http://cluster.local:8000",
         console=Console(quiet=True),
     )
-    with patch("hexaqual.adapters.runners.hexaqueue_cluster.httpx.Client", return_value=mock_cm):
+    with patch(
+        "hexaqual.adapters.runners.hexaqueue_cluster.adapter.httpx.Client", return_value=mock_cm
+    ):
         ok = adapter._cancel_remote_run(mock_client, "run-retry-1")
     assert ok is True
     mock_client.post.assert_called_once()
@@ -1698,7 +1700,7 @@ def test_cluster_runner_attaches_github_oidc_header(monkeypatch: Any) -> None:
     fake_resp.json.return_value = {"value": "signed.oidc.jwt"}
 
     with patch(
-        "hexaqual.adapters.runners.hexaqueue_cluster.httpx.get", return_value=fake_resp
+        "hexaqual.adapters.runners.hexaqueue_cluster.adapter.httpx.get", return_value=fake_resp
     ) as mock_get:
         headers = adapter._get_headers()
 
