@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.14.4 (2026-12-16)
+
+### Refactored & Guardrails
+* **Modularity Rule & Subpackage Decomposition**:
+  - Added `hexaqual-modularity.md` guardrail (`<= 800` lines per `src/` module, plus guidance on separating independent public classes while exempting cohesive helper/value classes).
+  - Split `infra/handlers/governance.py`, `adapters/publishers/devto.py`, `adapters/runners/iac_runner.py`, and `adapters/runners/hexaqueue_cluster.py` into cohesive subpackages with 1:1 unit test parity.
+
 ## v0.14.3 (2026-12-15)
 
 ### Fixes
