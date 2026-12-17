@@ -186,3 +186,4 @@ exclude_lines = [
 
 [tool.uv]
 exclude-newer = "7 days"
+exclude-newer-package = { hexaflow = false, hexaqueue-collateral = false, hexaqueue-core = false, hexastack-auth = false, hexastack-core = false, hexastack-cqrs = false, hexastack-events = false, hexastack-fastapi = false, pytest-hexaqueue = false }
