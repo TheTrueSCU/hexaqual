@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v0.14.5 (2026-12-17)
+
+### Fixes & Security
+* **Test Parity Directory Pruning (`#90`)**:
+  - Skipped empty and `__pycache__`/`.pytest_cache`-only directories in `check_test_directories_inits` and added `hexaqual parity test --fix` (`clean_empty_test_directories`).
+* **Mutation Timeout & Operator Sharding (`#96`)**:
+  - Lowered default `--gremlin-mutant-timeout` from `120s` to `30s` (`DEFAULT_GREMLIN_MUTANT_TIMEOUT`) and enabled operator sharding for all multi-file cluster mutation slices.
+* **Supply-Chain Hardening (`#94`)**:
+  - Added `[tool.uv] exclude-newer = "7 days"` with internal `hexa*` exemptions, matching `.github/dependabot.yml` cooldown, `--locked` CI `uv sync`, `pip-audit`, and Ruff `S` rules.
+  - Updated `hexaflow` (`0.5.5`) and `ruff` via `#98`, and refreshed `USAGE.md`.
+
 ## v0.14.4 (2026-12-16)
 
 ### Refactored & Guardrails
