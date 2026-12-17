@@ -575,6 +575,7 @@ def plan_mutation_matrix(
 __all__ = [
     "build_changed_slices",
     "build_file_slices",
+    "DEFAULT_GREMLIN_MUTANT_TIMEOUT",
     "DEFAULT_MAX_CLUSTER_SLICES",
     "DEFAULT_MAX_OPERATOR_SHARDS",
     "DEFAULT_MAX_SLICE_WEIGHT",

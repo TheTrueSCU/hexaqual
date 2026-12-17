@@ -152,3 +152,16 @@ def test_fetch_scorecard_formats(mock_urlopen: MagicMock) -> None:
 
     res5 = adapter.fetch_scorecard("github.com/TheTrueSCU/hexastack.git")
     assert res5.repo == "github.com/TheTrueSCU/hexastack"
+
+
+def test_openssf_rejects_non_http_url_schemes() -> None:
+    """Reject non-HTTP(S) base URLs such as file://."""
+    import pytest
+
+    badge_adapter = OpenSsfBadgeAdapter(base_url="file:///etc")
+    with pytest.raises(ValueError, match="Unsupported URL scheme"):
+        badge_adapter.fetch_project(123)
+
+    scorecard_adapter = OpenSsfScorecardAdapter(base_url="file:///etc")
+    with pytest.raises(ValueError, match="Unsupported URL scheme"):
+        scorecard_adapter.fetch_scorecard("https://github.com/TheTrueSCU/hexastack")

@@ -40,6 +40,7 @@ def test_clean_empty_test_directories(tmp_path: Path) -> None:
     stale_cache = tmp_path / "tests" / "unit" / "stale" / "__pycache__"
     stale_cache.mkdir(parents=True)
     (stale_cache / "old.cpython-312.pyc").touch()
+    (tmp_path / "tests" / "unit" / "stale" / "orphan.pyc").touch()
 
     empty_dir = tmp_path / "tests" / "unit" / "empty_dir"
     empty_dir.mkdir(parents=True)

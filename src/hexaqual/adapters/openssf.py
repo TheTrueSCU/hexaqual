@@ -30,6 +30,12 @@ __all__ = [
 ]
 
 
+def _validate_http_url(url: str) -> None:
+    """Ensure URL uses an HTTP or HTTPS scheme before opening."""
+    if not url.startswith(("https://", "http://")):
+        raise ValueError(f"Unsupported URL scheme: {url}")
+
+
 class OpenSsfBadgeAdapter(OpenSsfBadgePort):
     """Adapter for bestpractices.dev API using standard library urllib."""
 
@@ -57,8 +63,7 @@ class OpenSsfBadgeAdapter(OpenSsfBadgePort):
             RuntimeError: If remote request fails or returns non-200 status.
         """
         url = f"{self.base_url}/projects/{project_id}.json"
-        if not url.startswith(("https://", "http://")):
-            raise ValueError(f"Unsupported URL scheme: {url}")
+        _validate_http_url(url)
         req = urllib.request.Request(url, headers={"User-Agent": "Hexaqual-OpenSSF/0.5.1"})  # noqa: S310
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310
@@ -101,8 +106,7 @@ class OpenSsfBadgeAdapter(OpenSsfBadgePort):
         """
         encoded_query = urllib.parse.quote(repo_url)
         url = f"{self.base_url}/en/projects.json?pq={encoded_query}"
-        if not url.startswith(("https://", "http://")):
-            raise ValueError(f"Unsupported URL scheme: {url}")
+        _validate_http_url(url)
         req = urllib.request.Request(url, headers={"User-Agent": "Hexaqual-OpenSSF/0.5.1"})  # noqa: S310
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310
@@ -219,8 +223,7 @@ class OpenSsfScorecardAdapter(OpenSsfScorecardPort):
                 clean_repo = f"github.com/{clean_repo}"
 
         url = f"{self.base_url}/projects/{clean_repo}"
-        if not url.startswith(("https://", "http://")):
-            raise ValueError(f"Unsupported URL scheme: {url}")
+        _validate_http_url(url)
         req = urllib.request.Request(url, headers={"User-Agent": "Hexaqual-OpenSSF/0.5.1"})  # noqa: S310
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310
