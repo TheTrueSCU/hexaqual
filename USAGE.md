@@ -1734,6 +1734,7 @@ Usage: hexaqual parity test [OPTIONS]
 
  Args:
      format_type: Output presentation format.
+     fix: Remove empty or ``__pycache__``-only subdirectories under ``tests/``.
 
  Raises:
      typer.Exit: If parity violations are found.
@@ -1745,6 +1746,7 @@ Usage: hexaqual parity test [OPTIONS]
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
 │ --format  -f      <str>   Output format (table, json, markdown).             │
 │                           [default: table]                                   │
+│ --fix             <bool>  Remove empty or __pycache__-only test directories. │
 │ --help            <bool>  Show this message and exit.                        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
