@@ -30,6 +30,7 @@ updates:
     directory: /
     cooldown:
       default-days: 7
+      exclude: ["hexaqual*", "hexaflow*", "hexastack*", "hexaqueue*"]
     schedule:
       interval: weekly
       day: monday
