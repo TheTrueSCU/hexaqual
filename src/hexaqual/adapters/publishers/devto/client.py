@@ -193,8 +193,6 @@ def _publish_draft(payload: ArticlePayload, api_key: str, slug_map: dict[str, st
 # Docs cross-link updater + blog index
 # ---------------------------------------------------------------------------
 
-_DOCS_DEVTO_LINK_RE = re.compile(r"\(devto://([a-z0-9\-]+)\)")
-
 
 def upload_all_drafts(
     medium_dir: Path,

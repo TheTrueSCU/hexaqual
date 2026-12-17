@@ -42,9 +42,14 @@ class _ClusterStreamingMixin:
         _last_print_time: float
         _last_cancel_succeeded: bool
 
-        def _get_headers(self) -> dict[str, str]: ...
-        def _build_client(self) -> httpx.Client: ...
-        def _find_repo_root(self, start_dir: Path) -> Path: ...
+        def _get_headers(self) -> dict[str, str]:
+            raise NotImplementedError
+
+        def _build_client(self) -> httpx.Client:
+            raise NotImplementedError
+
+        def _find_repo_root(self, start_dir: Path) -> Path:
+            raise NotImplementedError
 
     def _write_active_run_id(self, run_id: str) -> None:
         """Persist the active remote run ID to ``_run_id_file`` if configured."""

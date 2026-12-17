@@ -153,7 +153,8 @@ class HexaqueueClusterRunnerAdapter(_MutationJobMixin, _ClusterStreamingMixin, T
                     self._cached_github_oidc_token = token
                     return token
         except (httpx.HTTPError, OSError, ValueError):
-            pass
+            # OIDC token endpoint unreachable or returned malformed JSON; caller falls back to unauthenticated headers.
+            return None
         return None
 
     def _get_headers(self) -> dict[str, str]:
