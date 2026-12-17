@@ -16,6 +16,7 @@ import tomllib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+DEFAULT_GREMLIN_MUTANT_TIMEOUT = 30
 DEFAULT_MAX_CLUSTER_SLICES = 16
 DEFAULT_MAX_OPERATOR_SHARDS = 4
 DEFAULT_MAX_SLICE_WEIGHT = 450
@@ -574,6 +575,7 @@ def plan_mutation_matrix(
 __all__ = [
     "build_changed_slices",
     "build_file_slices",
+    "DEFAULT_GREMLIN_MUTANT_TIMEOUT",
     "DEFAULT_MAX_CLUSTER_SLICES",
     "DEFAULT_MAX_OPERATOR_SHARDS",
     "DEFAULT_MAX_SLICE_WEIGHT",

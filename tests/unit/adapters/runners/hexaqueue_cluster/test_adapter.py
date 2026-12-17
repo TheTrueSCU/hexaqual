@@ -1125,7 +1125,7 @@ def test_run_mutation_testing_heavy_file_operator_subsharding(tmp_path: Path) ->
         assert "--cov-fail-under=0" not in args
         assert "--gremlin-prescan-workers=4" in args
         assert "--gremlin-coverage-timeout=300" in args
-        assert "--gremlin-mutant-timeout=120" in args
+        assert "--gremlin-mutant-timeout=30" in args
         assert "--gremlin-batch" not in args
         assert not any(a.startswith("--gremlin-batch-size=") for a in args)
         if idx == 0:
@@ -1243,9 +1243,35 @@ def test_expand_operator_shards_multi_file_slice_with_heavy_file(tmp_path: Path)
         report_file=None,
         targets=["src/mixed_pkg/tiny_helper.py", "src/mixed_pkg/other_light.py"],
     )
-    assert len(light_jobs) == 1
-    assert light_jobs[0]["group_path"] == ["packages", "mixed_pkg"]
-    assert not any(a.startswith("--gremlin-operators=") for a in light_jobs[0]["args"])
+    assert len(light_jobs) == 2
+    assert all(j["group_path"] == ["packages", "mixed_pkg", "batch-0"] for j in light_jobs)
+    assert all(any(a.startswith("--gremlin-operators=") for a in j["args"]) for j in light_jobs)
+
+    # Multi-file slice of medium files (< 250 weight each) with multiple operators splits by operator
+    (src_dir / "medium_a.py").write_text(
+        "def check_a(x: int) -> bool:\n    return x > 1 and not (x + 2 == 5)\n",
+        encoding="utf-8",
+    )
+    (src_dir / "medium_b.py").write_text(
+        "def check_b(y: int) -> int:\n    return -y if y < 10 else y + 1\n",
+        encoding="utf-8",
+    )
+    multi_op_jobs = adapter._build_mutation_job_specs(
+        run_id="run-multi-op",
+        package_dir=pkg_dir,
+        repo_root=tmp_path,
+        collateral_id="col-multi-op",
+        engine=MutationEngine.GREMLINS,
+        reset_cache=False,
+        workers="auto",
+        numprocesses=None,
+        batch_size=None,
+        report_file=None,
+        targets=["src/mixed_pkg/medium_a.py", "src/mixed_pkg/medium_b.py"],
+    )
+    assert len(multi_op_jobs) > 1
+    assert all(j["group_path"] == ["packages", "mixed_pkg", "batch-0"] for j in multi_op_jobs)
+    assert all(any(a.startswith("--gremlin-operators=") for a in j["args"]) for j in multi_op_jobs)
 
 
 def test_submit_writes_and_clears_active_run_id_file(

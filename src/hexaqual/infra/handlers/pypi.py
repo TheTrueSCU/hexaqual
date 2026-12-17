@@ -8,6 +8,7 @@ Notes/Architectural Intent:
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import tempfile
 import time
@@ -85,7 +86,10 @@ def discover_workspace_packages(repo_root: Path | None = None) -> list[PackageMe
                         pyproject_path=pyproject,
                     )
                 )
-        except Exception:
+        except (OSError, tomllib.TOMLDecodeError) as exc:
+            logging.getLogger(__name__).debug(
+                "Skipping unreadable pyproject %s: %s", pyproject, exc
+            )
             continue
 
     return sorted(packages, key=lambda p: p.name)

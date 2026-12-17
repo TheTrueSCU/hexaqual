@@ -57,7 +57,7 @@ UNSET: Any = _UnsetType()
 class CheckStatus(StrEnum):
     """Execution status of a single governance check."""
 
-    PASS = "PASS"
+    PASS = "PASS"  # noqa: S105
     FAIL = "FAIL"
     SKIP = "SKIP"
 

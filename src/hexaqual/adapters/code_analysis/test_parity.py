@@ -10,6 +10,7 @@ Notes/Architectural Intent:
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 
 from hexaqual.adapters.workspace import get_package_module_dir
@@ -19,6 +20,7 @@ __all__ = [
     "check_package_parity",
     "check_src_to_test_symmetry",
     "check_test_directories_inits",
+    "clean_empty_test_directories",
     "TestParityAnalyzer",
 ]
 
@@ -59,15 +61,73 @@ def check_test_directories_inits(root_dir: Path) -> list[str]:
             continue
 
         for dirpath, _, _ in os.walk(tests_dir):
-            if "__pycache__" in dirpath or ".pytest_cache" in dirpath:
+            path_obj = Path(dirpath)
+            if "__pycache__" in path_obj.parts or ".pytest_cache" in path_obj.parts:
                 continue
-            if Path(dirpath) == tests_dir:
+            if path_obj == tests_dir:
                 continue
-            init_file = Path(dirpath) / "__init__.py"
+            if not any(
+                "__pycache__" not in py_file.parts and ".pytest_cache" not in py_file.parts
+                for py_file in path_obj.rglob("*.py")
+            ):
+                continue
+            init_file = path_obj / "__init__.py"
             if not init_file.exists():
                 errors.append(f"Missing __init__.py in test directory: {dirpath}")
 
     return errors
+
+
+def _has_only_cache_artifacts(directory: Path) -> bool:
+    """Return True if directory subtree contains no files other than Python cache artifacts."""
+    for item in directory.rglob("*"):
+        if item.is_dir():
+            continue
+        if "__pycache__" in item.parts or ".pytest_cache" in item.parts:
+            continue
+        if item.suffix in {".pyc", ".pyo"}:
+            continue
+        return False
+    return True
+
+
+def clean_empty_test_directories(root_dir: Path) -> list[Path]:
+    """Remove empty or cache-only subdirectories under ``packages/*/tests`` or ``tests``.
+
+    Args:
+        root_dir: Repository or package root directory.
+
+    Returns:
+        List of removed directory paths.
+
+    Notes/Architectural Intent:
+        Cleans up stale ``__pycache__``-only directories left behind when switching
+        branches that add or remove test packages, without touching directories
+        containing ``.py`` or fixture data files.
+    """
+    removed: list[Path] = []
+    packages_dir = root_dir / "packages" if (root_dir / "packages").is_dir() else root_dir
+    pkg_dirs = (
+        [p for p in sorted(packages_dir.iterdir()) if p.is_dir()]
+        if packages_dir.name == "packages"
+        else [packages_dir]
+    )
+
+    for pkg in pkg_dirs:
+        tests_dir = pkg / "tests"
+        if not tests_dir.is_dir():
+            continue
+        for dirpath, _, _ in os.walk(tests_dir, topdown=False):
+            path_obj = Path(dirpath)
+            if path_obj == tests_dir or not path_obj.exists():
+                continue
+            if "__pycache__" in path_obj.parts or ".pytest_cache" in path_obj.parts:
+                continue
+            if _has_only_cache_artifacts(path_obj):
+                shutil.rmtree(path_obj)
+                removed.append(path_obj)
+
+    return removed
 
 
 def _check_package_src_symmetry(

@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import json
+import logging
 import shutil
 import subprocess
 import sys
@@ -347,9 +348,10 @@ class ScanCodeQlHandler:
                             level = r.get("level", "warning")
                             if level in ("error", "critical"):
                                 critical_findings += 1
-                except Exception:
-                    # Ignore corrupted or unparseable SARIF JSON outputs
-                    pass
+                except (OSError, json.JSONDecodeError, TypeError, AttributeError) as exc:
+                    logging.getLogger(__name__).debug(
+                        "Ignoring unparseable SARIF %s: %s", sarif_file, exc
+                    )
 
             return CodeQlScanReport(
                 sarif_path=sarif_file,

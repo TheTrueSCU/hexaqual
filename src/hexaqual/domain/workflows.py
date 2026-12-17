@@ -19,7 +19,7 @@ from hexaqual.domain.base import Command
 class WorkflowCheckStatus(StrEnum):
     """Normalized execution status for a workflow validation check."""
 
-    PASS = "pass"
+    PASS = "pass"  # noqa: S105
     FAIL = "fail"
     SKIP = "skip"
 
