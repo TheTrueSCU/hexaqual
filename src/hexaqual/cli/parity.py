@@ -28,11 +28,15 @@ def parity_test(
     format_type: str = typer.Option(
         "table", "-f", "--format", help="Output format (table, json, markdown)."
     ),
+    fix: bool = typer.Option(
+        False, "--fix", help="Remove empty or __pycache__-only test directories."
+    ),
 ) -> None:
     """Verify 1:1 symmetry between src modules and unit tests.
 
     Args:
         format_type: Output presentation format.
+        fix: Remove empty or ``__pycache__``-only subdirectories under ``tests/``.
 
     Raises:
         typer.Exit: If parity violations are found.
@@ -43,11 +47,14 @@ def parity_test(
     from hexaqual.adapters.code_analysis.test_parity import (
         check_src_to_test_symmetry,
         check_test_directories_inits,
+        clean_empty_test_directories,
     )
     from hexaqual.adapters.presenters.governance import create_governance_presenter
     from hexaqual.infra.workspace import get_repo_root
 
     root = get_repo_root()
+    if fix:
+        clean_empty_test_directories(root)
     init_errors = check_test_directories_inits(root)
     symmetry_errors = check_src_to_test_symmetry(root)
 

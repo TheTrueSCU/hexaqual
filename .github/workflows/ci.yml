@@ -36,7 +36,10 @@ jobs:
           python-version: "3.13"
 
       - name: Install dependencies
-        run: uv sync --all-extras --dev
+        run: uv sync --locked --all-extras --dev
+
+      - name: Audit dependencies (pip-audit)
+        run: uv run pip-audit --local
 
       - name: Run Pre-Commit Quality Checks
         run: uv run pre-commit run --all-files
@@ -65,7 +68,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install dependencies
-        run: uv sync --all-extras --dev
+        run: uv sync --locked --all-extras --dev
 
       - name: Run Unit Tests
         run: uv run hexaqual test run -U --cov=hexaqual --cov-report=xml --cov-report=term-missing --junitxml=junit.xml -o junit_family=legacy
@@ -112,7 +115,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install dependencies
-        run: uv sync --all-extras --dev
+        run: uv sync --locked --all-extras --dev
 
       - name: Run Hypothesis Fuzzing
         run: uv run hexaqual test run -P
@@ -138,7 +141,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install dependencies
-        run: uv sync --all-extras --dev
+        run: uv sync --locked --all-extras --dev
 
       - name: Run Gremlins Mutation Testing (Domain Core)
         run: uv run pytest tests/unit/domain --cov=src/hexaqual/domain --gremlins --gremlin-targets=src/hexaqual/domain -n auto --gremlin-workers=auto --gremlin-batch-size=10 --gremlin-batch
@@ -180,7 +183,7 @@ jobs:
 
       - name: Install dependencies
         if: always()
-        run: uv sync --all-extras --all-groups
+        run: uv sync --locked --all-extras --all-groups
 
       - name: Generate CI Duration Breakdown & Trend Chart
         if: always()

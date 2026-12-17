@@ -7,6 +7,7 @@ Notes/Architectural Intent:
 
 from __future__ import annotations
 
+import logging
 import tomllib
 from pathlib import Path
 
@@ -76,6 +77,9 @@ def get_workspace_packages_metadata(root: Path | None = None) -> list[PackageMet
                         pyproject_path=pyproject,
                     )
                 )
-        except Exception:
+        except (OSError, tomllib.TOMLDecodeError) as exc:
+            logging.getLogger(__name__).debug(
+                "Skipping unreadable pyproject %s: %s", pyproject, exc
+            )
             continue
     return sorted(packages, key=lambda p: p.name)

@@ -7,6 +7,7 @@ Notes/Architectural Intent:
 
 from __future__ import annotations
 
+import logging
 import re
 import subprocess
 from collections.abc import Sequence
@@ -84,7 +85,8 @@ def _detect_crypto_usage(root: Path) -> bool:
             content = p.read_text("utf-8", errors="ignore")
             if "cryptography" in content or "pycryptodome" in content:
                 return True
-        except Exception:
+        except OSError as exc:
+            logging.getLogger(__name__).debug("Skipping unreadable file %s: %s", p, exc)
             continue
     return False
 

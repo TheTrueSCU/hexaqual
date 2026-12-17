@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from hexaqual.domain.testing import MutationEngine
 from hexaqual.utils.mutation_slicing import (
+    DEFAULT_GREMLIN_MUTANT_TIMEOUT,
     DEFAULT_MAX_CLUSTER_SLICES,
     DEFAULT_MAX_OPERATOR_SHARDS,
     DEFAULT_MAX_SLICE_WEIGHT,
@@ -111,14 +112,18 @@ class _MutationJobMixin:
             return [cleaned] if cleaned else [None]
         if not group:
             return [None]
+        is_multi_file = len(group) > 1
         existing_paths = [package_dir / rel for rel in group if (package_dir / rel).is_file()]
-        if not any(
+        if not is_multi_file and not any(
             estimate_file_mutation_weight(path) >= DEFAULT_OPERATOR_SHARD_WEIGHT
             for path in existing_paths
         ):
             return [None]
+        weight_paths = existing_paths or (
+            [package_dir / rel for rel in group] if is_multi_file else []
+        )
         combined_weights: dict[str, int] = {}
-        for path in existing_paths:
+        for path in weight_paths:
             for op, weight in estimate_file_operator_weights(path).items():
                 combined_weights[op] = combined_weights.get(op, 0) + weight
         op_shards = partition_operators_lpt(
@@ -332,7 +337,9 @@ class _MutationJobMixin:
             args.append("--gremlin-batch")
         eff_prescan = prescan_workers if prescan_workers is not None else 4
         eff_cov_timeout = coverage_timeout if coverage_timeout is not None else 300
-        eff_mutant_timeout = mutant_timeout if mutant_timeout is not None else 120
+        eff_mutant_timeout = (
+            mutant_timeout if mutant_timeout is not None else DEFAULT_GREMLIN_MUTANT_TIMEOUT
+        )
         args.extend(
             [
                 f"--gremlin-prescan-workers={eff_prescan}",

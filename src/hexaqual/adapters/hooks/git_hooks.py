@@ -258,7 +258,7 @@ class GitHooksAdapter(GitHooksPort):
             try:
                 script_path.write_text(template, encoding="utf-8")
                 # chmod 0755 (rwxr-xr-x)
-                os.chmod(script_path, script_path.stat().st_mode | 0o755)
+                os.chmod(script_path, script_path.stat().st_mode | 0o755)  # noqa: S103
                 installed.append(stage)
                 details.append(f"Installed native hook: {script_path.name}")
             except OSError as exc:

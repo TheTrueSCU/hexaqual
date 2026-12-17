@@ -56,7 +56,7 @@ class IacToolName(StrEnum):
 class IacCheckStatus(StrEnum):
     """Execution status of an individual IaC audit tool."""
 
-    PASS = "PASS"
+    PASS = "PASS"  # noqa: S105
     FAIL = "FAIL"
     SKIP = "SKIP"
 

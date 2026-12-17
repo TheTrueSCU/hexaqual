@@ -21,6 +21,7 @@ from hexaqual.adapters.code_analysis.coverage import parse_git_diff_hunks
 from hexaqual.adapters.workspace import check_tool_availability
 from hexaqual.domain.testing import MutationEngine
 from hexaqual.ports.testing import TestingRunnerPort
+from hexaqual.utils.mutation_slicing import DEFAULT_GREMLIN_MUTANT_TIMEOUT
 
 __all__ = [
     "SubprocessTestingRunnerAdapter",
@@ -158,7 +159,9 @@ class SubprocessTestingRunnerAdapter(TestingRunnerPort):
             prescan_workers if prescan_workers is not None else min(4, max(1, os.cpu_count() or 1))
         )
         eff_cov_timeout = coverage_timeout if coverage_timeout is not None else 300
-        eff_mutant_timeout = mutant_timeout if mutant_timeout is not None else 120
+        eff_mutant_timeout = (
+            mutant_timeout if mutant_timeout is not None else DEFAULT_GREMLIN_MUTANT_TIMEOUT
+        )
         cmd.append(f"--gremlin-prescan-workers={eff_prescan}")
         cmd.append(f"--gremlin-coverage-timeout={eff_cov_timeout}")
         cmd.append(f"--gremlin-mutant-timeout={eff_mutant_timeout}")

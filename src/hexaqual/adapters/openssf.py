@@ -57,9 +57,11 @@ class OpenSsfBadgeAdapter(OpenSsfBadgePort):
             RuntimeError: If remote request fails or returns non-200 status.
         """
         url = f"{self.base_url}/projects/{project_id}.json"
-        req = urllib.request.Request(url, headers={"User-Agent": "Hexaqual-OpenSSF/0.5.1"})
+        if not url.startswith(("https://", "http://")):
+            raise ValueError(f"Unsupported URL scheme: {url}")
+        req = urllib.request.Request(url, headers={"User-Agent": "Hexaqual-OpenSSF/0.5.1"})  # noqa: S310
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310
                 data: dict[str, Any] = json.loads(resp.read().decode("utf-8"))
         except Exception as exc:
             msg = f"Failed to fetch OpenSSF project {project_id} from {url}: {exc}"
@@ -99,9 +101,11 @@ class OpenSsfBadgeAdapter(OpenSsfBadgePort):
         """
         encoded_query = urllib.parse.quote(repo_url)
         url = f"{self.base_url}/en/projects.json?pq={encoded_query}"
-        req = urllib.request.Request(url, headers={"User-Agent": "Hexaqual-OpenSSF/0.5.1"})
+        if not url.startswith(("https://", "http://")):
+            raise ValueError(f"Unsupported URL scheme: {url}")
+        req = urllib.request.Request(url, headers={"User-Agent": "Hexaqual-OpenSSF/0.5.1"})  # noqa: S310
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310
                 results: list[dict[str, Any]] = json.loads(resp.read().decode("utf-8"))
         except Exception as exc:
             msg = f"Failed to search OpenSSF projects for {repo_url}: {exc}"
@@ -215,9 +219,11 @@ class OpenSsfScorecardAdapter(OpenSsfScorecardPort):
                 clean_repo = f"github.com/{clean_repo}"
 
         url = f"{self.base_url}/projects/{clean_repo}"
-        req = urllib.request.Request(url, headers={"User-Agent": "Hexaqual-OpenSSF/0.5.1"})
+        if not url.startswith(("https://", "http://")):
+            raise ValueError(f"Unsupported URL scheme: {url}")
+        req = urllib.request.Request(url, headers={"User-Agent": "Hexaqual-OpenSSF/0.5.1"})  # noqa: S310
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310
                 data: dict[str, Any] = json.loads(resp.read().decode("utf-8"))
         except Exception as exc:
             msg = f"Failed to fetch Scorecard for {clean_repo} from {url}: {exc}"

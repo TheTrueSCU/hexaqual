@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import logging
 import shutil
 import subprocess
 import sys
@@ -657,9 +658,9 @@ def get_git_changed_files(
         files = [line.strip() for line in res.stdout.splitlines() if line.strip()]
         if files:
             return files
-    except Exception:
+    except (OSError, subprocess.SubprocessError) as exc:
         # Fall back to uncommitted local changes if diff against base_ref fails (e.g. shallow clone)
-        pass
+        logging.getLogger(__name__).debug("git diff %s...HEAD failed: %s", base_ref, exc)
 
     try:
         res = subprocess.run(

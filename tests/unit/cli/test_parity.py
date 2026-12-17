@@ -34,6 +34,27 @@ def test_parity_test_clean() -> None:
         assert res.exit_code == 0
 
 
+def test_parity_test_fix() -> None:
+    """Test parity test --fix invokes clean_empty_test_directories."""
+    with (
+        patch(
+            "hexaqual.adapters.code_analysis.test_parity.clean_empty_test_directories",
+            return_value=[],
+        ) as mock_clean,
+        patch(
+            "hexaqual.adapters.code_analysis.test_parity.check_test_directories_inits",
+            return_value=[],
+        ),
+        patch(
+            "hexaqual.adapters.code_analysis.test_parity.check_src_to_test_symmetry",
+            return_value=[],
+        ),
+    ):
+        res = runner.invoke(parity_app, ["test", "--fix"])
+        assert res.exit_code == 0
+        mock_clean.assert_called_once()
+
+
 def test_parity_test_violations() -> None:
     """Test parity test with missing inits or asymmetry."""
     with (

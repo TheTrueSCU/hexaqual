@@ -9,6 +9,7 @@ Notes/Architectural Intent:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
@@ -160,7 +161,10 @@ def fetch_ci_history(
                             created_at=created,
                         )
                     )
-                except Exception:
+                except (ValueError, TypeError) as exc:
+                    logging.getLogger(__name__).debug(
+                        "Skipping malformed CI run %s: %s", db_id, exc
+                    )
                     continue
 
         # gh run list returns newest first; reverse for chronological order

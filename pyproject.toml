@@ -74,6 +74,7 @@ build-backend = "hatchling.build"
 [dependency-groups]
 dev = [
     "hypothesis>=6.168.0",
+    "pip-audit>=2.10.1",
     "playwright>=1.50.0",
     "pre-commit>=4.6.2",
     "pytest>=9.1.1",
@@ -108,12 +109,13 @@ src = ["src"]
 
 [tool.ruff.lint]
 select = [
-    "E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF"
+    "E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF", "S"
 ]
-ignore = ["E501", "RUF022"]
+ignore = ["E501", "RUF022", "S603", "S607"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/hexaqual/cli/*" = ["B008"]
+"tests/*" = ["S101", "S105", "S106", "S108"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["hexaqual"]
@@ -181,3 +183,6 @@ exclude_lines = [
     "raise NotImplementedError",
     "return NotImplemented",
 ]
+
+[tool.uv]
+exclude-newer = "7 days"
