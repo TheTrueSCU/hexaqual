@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.15.0 (2026-12-19)
+
+### Features & Security
+* **Prowler Cloud & GitHub Posture Integration (`#95`, `#102`)**:
+  - Added `IacCategory.POSTURE`, `IacToolName.PROWLER`, `RunProwlerAuditCommand` / `RunProwlerAuditHandler`, OCSF + classic JSON parser (`_parse_prowler_json`), `SubprocessIacAuditorAdapter.run_prowler` (graceful `SKIP` when binary or credentials are absent and `strict=False`), and `hexaqual iac posture` CLI.
+  - Added reusable `.github/workflows/prowler_posture.yml` (`workflow_call` + `workflow_dispatch`) for `hexaflow`, `hexaqueue`, and `hexastack`.
+* **AST `domain/` & `ports/` `Any` Gate (`#100`, `#101`)**:
+  - Eliminated all bare `Any` annotations in `hexaqual.domain` and `hexaqual.ports` (`#100`).
+  - Added `hexaqual.adapters.code_analysis.domain_any`, `hexaqual statements check-any`, and the `hexaqual-domain-any` pre-commit hook (`#101`).
+
 ## v0.14.5 (2026-12-17)
 
 ### Fixes & Security
