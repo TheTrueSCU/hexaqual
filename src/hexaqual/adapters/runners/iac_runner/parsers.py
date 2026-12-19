@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 from pathlib import Path
 from typing import Any
@@ -278,113 +279,6 @@ def _parse_hadolint_json(stdout: str, repo_root: Path) -> list[IacFinding]:
     return findings
 
 
-def _parse_prowler_records(stdout: str) -> list[dict[str, object]]:
-    """Decode Prowler JSON array or NDJSON lines into raw finding dictionaries."""
-    stripped = stdout.strip()
-    if not stripped:
-        return []
-    try:
-        payload = json.loads(stripped)
-        if isinstance(payload, list):
-            return [item for item in payload if isinstance(item, dict)]
-        if isinstance(payload, dict):
-            return [payload]
-    except json.JSONDecodeError:
-        pass
-
-    records: list[dict[str, object]] = []
-    for line in stripped.splitlines():
-        candidate = line.strip()
-        if not candidate:
-            continue
-        try:
-            obj = json.loads(candidate)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(obj, dict):
-            records.append(obj)
-    return records
-
-
-def _extract_prowler_ocsf_finding(item: dict[str, object]) -> IacFinding | None:
-    """Extract an ``IacFinding`` from an OCSF JSON finding dict if status is FAIL."""
-    status_code = str(item.get("status_code") or "").upper()
-    if status_code != "FAIL":
-        return None
-
-    finding_info = item.get("finding_info")
-    info_dict = finding_info if isinstance(finding_info, dict) else {}
-    metadata = item.get("metadata")
-    meta_dict = metadata if isinstance(metadata, dict) else {}
-    resources = item.get("resources")
-    first_res = (
-        resources[0]
-        if isinstance(resources, list) and resources and isinstance(resources[0], dict)
-        else {}
-    )
-    remediation = item.get("remediation")
-    rem_dict = remediation if isinstance(remediation, dict) else {}
-
-    rule_id = str(info_dict.get("uid") or meta_dict.get("event_code") or "prowler")
-    resource_id = str(
-        first_res.get("uid") or first_res.get("name") or item.get("provider") or "posture"
-    )
-    message = str(
-        item.get("status_detail")
-        or info_dict.get("title")
-        or item.get("message")
-        or "Prowler posture check failed"
-    )
-    rem_desc = rem_dict.get("desc")
-    return IacFinding(
-        tool=IacToolName.PROWLER,
-        category=IacCategory.POSTURE,
-        file_path=resource_id,
-        rule_id=rule_id,
-        severity=normalize_severity(str(item.get("severity") or "medium")),
-        message=message,
-        remediation=str(rem_desc) if rem_desc else "",
-    )
-
-
-def _extract_prowler_classic_finding(item: dict[str, object]) -> IacFinding | None:
-    """Extract an ``IacFinding`` from a classic Prowler JSON finding dict if Status is FAIL."""
-    status = str(item.get("Status") or "").upper()
-    if status != "FAIL":
-        return None
-
-    rem_obj = item.get("Remediation")
-    rem_text: str = ""
-    if isinstance(rem_obj, dict):
-        rec = rem_obj.get("Recommendation")
-        if isinstance(rec, dict) and rec.get("Text"):
-            rem_text = str(rec["Text"])
-    return IacFinding(
-        tool=IacToolName.PROWLER,
-        category=IacCategory.POSTURE,
-        file_path=str(item.get("ResourceId") or item.get("ServiceName") or "posture"),
-        rule_id=str(item.get("CheckID") or "prowler"),
-        severity=normalize_severity(str(item.get("Severity") or "medium")),
-        message=str(item.get("StatusExtended") or item.get("CheckTitle") or "Prowler check failed"),
-        remediation=rem_text,
-    )
-
-
-def _parse_prowler_json(stdout: str, repo_root: Path) -> list[IacFinding]:
-    """Parse Prowler OCSF JSON (array/NDJSON) or classic JSON into ``IacFinding`` objects."""
-    _ = repo_root
-    findings: list[IacFinding] = []
-    for item in _parse_prowler_records(stdout):
-        finding = (
-            _extract_prowler_ocsf_finding(item)
-            if "status_code" in item or "finding_info" in item
-            else _extract_prowler_classic_finding(item)
-        )
-        if finding is not None:
-            findings.append(finding)
-    return findings
-
-
 def _parse_shellcheck_json(stdout: str, repo_root: Path) -> list[IacFinding]:
     """Parse ``shellcheck -f json`` array items into ``IacFinding`` objects."""
     try:
@@ -424,14 +318,12 @@ def _parse_prowler_records(stdout: str) -> list[dict[str, object]]:
     stripped = stdout.strip()
     if not stripped:
         return []
-    try:
+    with contextlib.suppress(json.JSONDecodeError):
         payload = json.loads(stripped)
         if isinstance(payload, list):
             return [item for item in payload if isinstance(item, dict)]
         if isinstance(payload, dict):
             return [payload]
-    except json.JSONDecodeError:
-        pass
 
     records: list[dict[str, object]] = []
     for line in stripped.splitlines():
