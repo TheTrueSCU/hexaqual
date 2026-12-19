@@ -8,10 +8,10 @@ Notes/Architectural Intent:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
 
 from hexaqual.domain.base import Command
 
@@ -93,16 +93,16 @@ class WorkflowTestCase:
     expected_jobs_run: tuple[str, ...] = ()
     expected_jobs_skipped: tuple[str, ...] = ()
     workflow_file: str = "ci.yml"
-    event_payload: dict[str, Any] | None = None
+    event_payload: Mapping[str, object] | None = None
 
-    def build_event_payload(self) -> dict[str, Any]:
+    def build_event_payload(self) -> dict[str, object]:
         """Build a synthetic GitHub webhook payload for ``act -l`` dry-runs.
 
         Returns:
             Dictionary suitable for serialization to ``act -e <payload.json>``.
         """
         if self.event_payload is not None:
-            return self.event_payload
+            return dict(self.event_payload)
         if self.event_name == "pull_request":
             return {
                 "pull_request": {

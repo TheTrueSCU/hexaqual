@@ -8,7 +8,7 @@ Notes/Architectural Intent:
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 from hexaqual.domain.github import (
     CheckRunFinding,
@@ -128,7 +128,7 @@ class GitHubApiPort(Protocol):
         self,
         branch: str | None = None,
         limit: int = 5,
-    ) -> list[dict[str, Any]]:
+    ) -> list[dict[str, object]]:
         """Fetch recent workflow runs for a branch.
 
         Args:

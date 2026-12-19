@@ -92,6 +92,7 @@ def test_leaf_governance_handlers():
     skip_diag_res = h_diag.handle(
         CheckDiagramsCommand(target=target, repo_root=Path("/tmp"), skip=True)
     )
+    assert skip_diag_res is not None
     assert skip_diag_res.status == CheckStatus.SKIP
 
     # Precomputed result returns immediately without calling run_diagrams

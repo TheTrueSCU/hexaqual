@@ -180,7 +180,7 @@ class CheckDiagramsHandler:
         """
         self._runner = runner
 
-    def handle(self, command: CheckDiagramsCommand) -> CheckResult:
+    def handle(self, command: CheckDiagramsCommand) -> CheckResult | None:
         """Execute architecture diagram audit.
 
         Args:

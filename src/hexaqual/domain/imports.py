@@ -8,14 +8,14 @@ Notes/Architectural Intent:
 from __future__ import annotations
 
 import importlib
-from typing import Any
+from types import ModuleType
 
 
-def optional_dependency(
+def optional_dependency[T](
     module_name: str,
     *,
-    default: Any = None,
-) -> Any:
+    default: T | None = None,
+) -> ModuleType | T | None:
     """Import an optional third-party module, returning a default value if unavailable.
 
     Args:
@@ -40,7 +40,7 @@ def require_dependency(
     *,
     extra: str | None = None,
     feature_name: str | None = None,
-) -> Any:
+) -> ModuleType:
     """Import a required module or raise ImportError with actionable installation advice.
 
     Args:

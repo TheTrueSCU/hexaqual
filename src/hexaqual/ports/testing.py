@@ -10,7 +10,6 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 from hexaqual.domain.testing import (
     BoundaryAuditReport,
@@ -77,7 +76,7 @@ class TestingRunnerPort(ABC):
         path: Path,
         engine: MutationEngine = MutationEngine.GREMLINS,
         package_filter: str | None = None,
-    ) -> list[dict[str, Any]]:
+    ) -> list[dict[str, object]]:
         """Read surviving and timeout mutants from cache database or report.
 
         Args:

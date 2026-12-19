@@ -179,10 +179,11 @@ class InspectMutationCacheHandler:
         actionable_mutants: list[MutantRecord] = []
 
         for rec in records:
-            fname = rec["filename"]
-            line_str = rec["line"]
-            m_id = rec["id"]
-            line_no = rec.get("line_number", 1)
+            fname = str(rec["filename"])
+            line_str = str(rec["line"])
+            m_id = str(rec["id"])
+            raw_line_no = rec.get("line_number", 1)
+            line_no = raw_line_no if isinstance(raw_line_no, int) else 1
 
             match = re.search(r"packages/([^/]+)/", fname)
             pkg = match.group(1) if match else "hexastack"
