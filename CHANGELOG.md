@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## v0.15.1 (2026-12-19)
+
+### Fixes
+* **Documentation Link Checker (`hexaqual docs links`)**:
+  - Ignores tool/cache directories (`.nox/`, `.tox/`, `.mypy_cache/`) so vendored third-party markdown is no longer scanned.
+  - Treats any `scheme://` target (e.g. `devto://` draft cross-links, absolute `file://` agent pointers) as external rather than a broken repo-relative path.
+  - Heading slugs now preserve underscores (e.g. `` `get_logger` `` -> `get_logger`), matching GitHub, Python-Markdown, and Zensical anchors.
+* **Extras Parity Diagram (`hexaqual parity extras --diagram`)**:
+  - Fixed `AttributeError: 'str' object has no attribute 'is_healthy'`; the Mermaid string is now rendered via the presenter's `diagram` argument.
+
+### Documentation
+* Updated `agents-guide.md`, `pre-commit-guide.md`, `ci-cd-integration.md`, and `cli-reference.md` for `v0.15.x`; added `ADR-008` (modularity ceiling & AST `domain`/`ports` `Any`-free gate) and `ADR-009` (Prowler cloud posture scanning).
+
 ## v0.15.0 (2026-12-19)
 
 ### Features & Security
