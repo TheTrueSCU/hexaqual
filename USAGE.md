@@ -2142,8 +2142,10 @@ Usage: hexaqual statements [OPTIONS] COMMAND [ARGS]...
 │ --help        <bool>  Show this message and exit.                            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
-│ check  Validate __all__ declarations across targeted files.                  │
-│ fix    Format __all__ declarations in target Python files.                   │
+│ check      Validate __all__ declarations across targeted files.              │
+│ fix        Format __all__ declarations in target Python files.               │
+│ check-any  Disallow bare ``Any`` annotations in ``domain/`` and ``ports/``   │
+│            modules.                                                          │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -2165,6 +2167,36 @@ Usage: hexaqual statements check [OPTIONS] [files]...
  Notes/Architectural Intent:
      Driving adapter delegating to AST statement inspection and governance
  presenter.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────╮
+│   files...      <list[str]>  Target files or directories.                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --package  -p      <list[str]>  Target package(s).                           │
+│ --format   -f      <str>        Output format (table, json, markdown).       │
+│                                 [default: table]                             │
+│ --help             <bool>       Show this message and exit.                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+#### `hexaqual statements check-any`
+
+```text
+Usage: hexaqual statements check-any [OPTIONS] [files]...
+
+ Disallow bare ``Any`` annotations in ``domain/`` and ``ports/`` modules.
+
+ Args:
+     packages: Optional sequence of package names to inspect.
+     format_type: Output presentation format.
+     files: Optional explicit list of files or directories.
+
+ Raises:
+     typer.Exit: If bare ``Any`` violations are encountered.
+
+ Notes/Architectural Intent:
+     Driving adapter delegating to AST domain/ports ``Any`` inspection and
+     governance presenter.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
 │   files...      <list[str]>  Target files or directories.                    │

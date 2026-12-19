@@ -12,6 +12,7 @@ import typer
 __all__ = [
     "statements_app",
     "statements_check",
+    "statements_check_any",
     "statements_fix",
 ]
 
@@ -87,3 +88,41 @@ def statements_fix(
 
     presenter = create_governance_presenter(format_type=format_type)
     presenter.present_all_statements([], modified_count=formatted_count)
+
+
+@statements_app.command("check-any")
+def statements_check_any(
+    packages: list[str] | None = typer.Option(None, "-p", "--package", help="Target package(s)."),
+    format_type: str = typer.Option(
+        "table", "-f", "--format", help="Output format (table, json, markdown)."
+    ),
+    files: list[str] | None = typer.Argument(None, help="Target files or directories."),
+) -> None:
+    """Disallow bare ``Any`` annotations in ``domain/`` and ``ports/`` modules.
+
+    Args:
+        packages: Optional sequence of package names to inspect.
+        format_type: Output presentation format.
+        files: Optional explicit list of files or directories.
+
+    Raises:
+        typer.Exit: If bare ``Any`` violations are encountered.
+
+    Notes/Architectural Intent:
+        Driving adapter delegating to AST domain/ports ``Any`` inspection and
+        governance presenter.
+    """
+    from hexaqual.adapters.code_analysis.domain_any import check_file_domain_any
+    from hexaqual.adapters.presenters.governance import create_governance_presenter
+    from hexaqual.infra.workspace import get_repo_root, resolve_target_python_files
+
+    root = get_repo_root()
+    py_files = resolve_target_python_files(files=files, packages=packages, repo_root=root)
+    all_errors: list[str] = []
+    for f in py_files:
+        all_errors.extend(check_file_domain_any(f))
+
+    presenter = create_governance_presenter(format_type=format_type)
+    exit_code = presenter.present_all_statements(all_errors)
+    if exit_code != 0:
+        raise typer.Exit(code=exit_code)
