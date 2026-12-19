@@ -38,6 +38,12 @@ repos:
         entry: uv run hexaqual sanity -a --skip-tests --skip-diagrams
         language: system
         pass_filenames: false
+      - id: hexaqual-domain-any
+        name: hexaqual domain/ports Any gate
+        entry: uv run hexaqual statements check-any
+        language: system
+        files: /(domain|ports)/.*\.py$
+        pass_filenames: true
       - id: hexaqual-pre-push
         name: hexaqual pre-push sanity gate
         entry: uv run hexaqual sanity -a --skip-tests --skip-diagrams
