@@ -9,23 +9,6 @@ from __future__ import annotations
 
 import importlib
 from types import ModuleType
-from typing import overload
-
-
-@overload
-def optional_dependency(
-    module_name: str,
-    *,
-    default: None = None,
-) -> ModuleType | None: ...
-
-
-@overload
-def optional_dependency[T](
-    module_name: str,
-    *,
-    default: T,
-) -> ModuleType | T: ...
 
 
 def optional_dependency[T](
