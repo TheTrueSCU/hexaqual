@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: TheTrueSCU/hexaqual@6117ce25b1d39768f22396a55d13103abee88926 # v0.12.1
+      - uses: TheTrueSCU/hexaqual@7cf620ad2e1f82f7d1aa115fe76b502679108530 # v0.15.0
         with:
           mode: pre-commit          # 'pre-commit', 'sanity', or 'setup'
           python-version: "3.13"
@@ -34,6 +34,9 @@ Plans AST-weighted, capacity-capped Longest-Processing-Time-first (LPT) shards f
 
 - **Inputs**: `mode` (`affected`, `all`, `slices`, or `changed-slices`; default `affected`), `base-ref` (`""`), `packages-root` (`"packages"`), `root` (`"src"`), `slices` (`"12"`), `max-weight` (`"450"`).
 - **Outputs**: `matrix` (JSON payload for `strategy.matrix`) and `has_affected` (`'true'` / `'false'`).
+
+### Cloud Security Posture Workflow (`.github/workflows/prowler_posture.yml`)
+Reusable scheduled/on-demand Prowler posture workflow that runs `uv run hexaqual iac posture` against configured cloud accounts (OCSF JSON parsing and normalized severity reporting).
 
 ---
 

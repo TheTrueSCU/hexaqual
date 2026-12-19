@@ -18,7 +18,7 @@ Modern AI coding assistants (Google Antigravity, Claude Code, Cursor, Windsurf, 
 flowchart TD
     subgraph upstream ["Definitive Source of Truth (hexaqual)"]
         Assets["src/hexaqual/assets/agents/"]
-        R1["16 Universal Rules"]
+        R1["17 Universal Rules"]
         W1["7 SDLC Workflows"]
         S1["4 Colocated Skills"]
         Assets --> R1
@@ -62,7 +62,7 @@ When `uv run hexaqual agents sync` executes in a downstream repository:
 
 ## 🛡️ The Universal Guardrail Suite
 
-### 1. The 16 Universal Rules (`.agents/rules/`)
+### 1. The 17 Universal Rules (`.agents/rules/`)
 
 | Rule | File | Purpose & Architectural Intent |
 |---|---|---|
@@ -72,6 +72,7 @@ When `uv run hexaqual agents sync` executes in a downstream repository:
 | **Hermetic Testing** | `hexaqual-hermetic-testing.md` | Total test isolation, `tmp_path` fixtures, zero persistent filesystem or network pollution. |
 | **Lazy Imports** | `hexaqual-lazy-imports.md` | Strict directional hexagonal import boundaries and lazy-import hygiene. |
 | **Atomic Modifications** | `hexaqual-modifications.md` | Blast-radius limits, atomic diffs, and prohibition of code placeholder truncation. |
+| **Module Modularity** | `hexaqual-modularity.md` | Enforce `<= 800`-line module size ceiling and cohesive package decomposition. |
 | **OpenSSF Security** | `hexaqual-openssf.md` | DCO sign-off (`git commit -s`), SHA-pinned Actions, least-privilege workflows, and zero-credential persistence. |
 | **Property Testing** | `hexaqual-property-testing.md` | Hypothesis stateful fuzzing (`RuleBasedStateMachine`) for schedulers, state engines, and queues. |
 | **Re-Anchoring** | `hexaqual-reanchoring.md` | Mandatory post-compaction re-anchoring and Architectural Invariant Receipts before handoff. |
@@ -199,7 +200,7 @@ Add the `hexaqual-agents` hook to your repository's `.pre-commit-config.yaml` to
 ```yaml
 repos:
   - repo: https://github.com/TheTrueSCU/hexaqual
-    rev: v0.13.1
+    rev: v0.15.0
     hooks:
       - id: hexaqual-agents
       - id: hexaqual-sanity

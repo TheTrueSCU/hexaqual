@@ -53,6 +53,9 @@ Enforces sorted, deduplicated, casefold-ordered `__all__` exports across all Pyt
 # Check __all__ sorting across the entire workspace
 hexaqual statements check
 
+# Disallow bare Any annotations in domain/ and ports/ modules
+hexaqual statements check-any
+
 # Auto-fix and alphabetize __all__ lists in-place
 hexaqual statements fix
 
@@ -252,6 +255,9 @@ hexaqual iac check --strict --format json --summary
 # Check or apply HCL formatting directly
 hexaqual iac fmt --check
 hexaqual iac fmt --fix
+
+# Run Prowler cloud security posture scan and parse OCSF findings
+hexaqual iac posture
 ```
 
 ---

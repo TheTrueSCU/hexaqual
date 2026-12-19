@@ -17,6 +17,8 @@
 | [**ADR-005**](#adr-005-anti-drift-prose-linting-zero-token-knowledge-graph-guardrails) | Anti-Drift Prose Linting & Zero-Token Knowledge Graph Guardrails | 2026-10-19 (`v0.9.1`) | **Accepted** | Documentation metrics must match code truth via `hexaqual docs drift`; graphify tracks AST. |
 | [**ADR-006**](#adr-006-microbenchmarking-framework-overhead-regression-governance) | Microbenchmarking & Framework Overhead Regression Governance | 2026-10-19 (`v0.9.4`) | **Accepted** | Microbenchmarks execute with zero coverage overhead; skipped during normal runs; smoke mode in PRs. |
 | [**ADR-007**](#adr-007-auto-detecting-polyglot-iac-quality-misconfiguration-gates) | Auto-Detecting Polyglot IaC Quality & Misconfiguration Gates | 2026-11-26 (`v0.13.0`) | **Accepted** | Zero-I/O domain IaC models; graceful skip on missing assets/optional binaries unless `--strict`; offline `tofu validate`. |
+| [**ADR-008**](#adr-008-modularity-ceiling-800-lines-ast-domainports-any-free-gate) | Modularity Ceiling (`<= 800` Lines) & AST `domain`/`ports` `Any`-Free Gate | 2026-12-18 (`v0.15.0`) | **Accepted** | `hexaqual-modularity.md` (`<= 800` lines) and `hexaqual statements check-any` / `hexaqual-domain-any` disallow bare `Any` in `domain/` and `ports/`. |
+| [**ADR-009**](#adr-009-cloud-security-posture-scanning-via-prowler-ocsf) | Cloud Security Posture Scanning via Prowler & OCSF | 2026-12-18 (`v0.15.0`) | **Accepted** | `hexaqual iac posture` and reusable `prowler_posture.yml` parse OCSF JSON findings through hexagonal IaC ports. |
 
 ---
 
@@ -160,3 +162,37 @@
   - *Bundling external Go/Haskell binaries inside Python wheels*: Rejected due to cross-platform wheel bloat and licensing complexity; external tools are discovered dynamically on `PATH`.
 - **Enforcement Mechanism**:
   - `uv run hexaqual iac check` / `hexaqual-iac` pre-commit hook and 1:1 mirrored unit/integration suites across `domain/iac.py`, `ports/iac.py`, `adapters/runners/iac_runner.py`, `adapters/presenters/iac.py`, `infra/handlers/iac.py`, and `cli/iac.py`.
+
+---
+
+### ADR-008: Modularity Ceiling (`<= 800` Lines) & AST `domain`/`ports` `Any`-Free Gate
+
+- **Date & Milestone**: 2026-12-18 (`v0.14.4`–`v0.15.0`, PRs #93, #100, #101)
+- **Status**: Accepted
+- **Context & Problem Statement**:
+  Oversized modules (>800 lines) degrade maintainability and bloat AI context windows, while bare `Any` annotations in `domain/` and `ports/` weaken static type safety at architectural boundaries.
+- **Decision**:
+  Codify a `<= 800`-line module ceiling in `hexaqual-modularity.md` and introduce a deterministic AST gate (`uv run hexaqual statements check-any` and the `hexaqual-domain-any` pre-commit hook) that rejects bare `Any` annotations in `domain/` and `ports/` modules.
+- **The Invariant ("The Why")**:
+  Core domain and port contracts must remain strictly typed without `Any` escape hatches, and production modules must stay modular and reviewable.
+- **Alternatives Considered & Rejected**:
+  - *Prose-only typing reminders*: Rejected because AI assistants and contributors introduce `Any` silently unless blocked by a deterministic AST gate.
+- **Enforcement Mechanism**:
+  - `uv run hexaqual statements check-any` and `hexaqual-domain-any` pre-commit hook.
+
+---
+
+### ADR-009: Cloud Security Posture Scanning via Prowler & OCSF
+
+- **Date & Milestone**: 2026-12-18 (`v0.15.0`, PR #102)
+- **Status**: Accepted
+- **Context & Problem Statement**:
+  Static IaC checks (`tofu validate`, `trivy`, `checkov`) inspect templates before deployment, but live cloud accounts (OCI/AWS/GCP) also require periodic posture auditing for IAM, network, and storage drift.
+- **Decision**:
+  Add `hexaqual iac posture` backed by a Prowler runner, OCSF JSON parser, and reusable `.github/workflows/prowler_posture.yml` workflow, following the zero-I/O domain model and graceful-skip conventions of ADR-007.
+- **The Invariant ("The Why")**:
+  Live cloud posture findings are normalized into the same hexagonal `domain.iac` / presenter pipeline as static IaC scans without coupling domain logic to Prowler's CLI or OCSF schema.
+- **Alternatives Considered & Rejected**:
+  - *Ad-hoc Prowler shell scripts per repository*: Rejected due to duplicated OCSF parsing and inconsistent severity normalization.
+- **Enforcement Mechanism**:
+  - `uv run hexaqual iac posture`, reusable `prowler_posture.yml`, and mirrored unit tests for the OCSF parser and Prowler runner.
