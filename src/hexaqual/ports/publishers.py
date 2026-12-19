@@ -9,7 +9,6 @@ Notes/Architectural Intent:
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
 
 from hexaqual.ports.pypi import PyPiClientPort
 
@@ -25,7 +24,7 @@ class ArticlePublisherPort(ABC):
     """Abstract port defining contracts for publishing technical articles to external platforms."""
 
     @abstractmethod
-    def list_articles(self) -> list[dict[str, Any]]:
+    def list_articles(self) -> list[dict[str, object]]:
         """List published and draft articles from the remote platform.
 
         Returns:
@@ -37,7 +36,7 @@ class ArticlePublisherPort(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def get_article(self, article_id: int) -> dict[str, Any]:
+    def get_article(self, article_id: int) -> dict[str, object]:
         """Retrieve a single article's remote representation by ID.
 
         Args:
@@ -52,7 +51,7 @@ class ArticlePublisherPort(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def create_article(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def create_article(self, payload: dict[str, object]) -> dict[str, object]:
         """Create a new article draft or publication on the remote platform.
 
         Args:
@@ -68,7 +67,7 @@ class ArticlePublisherPort(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def update_article(self, article_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+    def update_article(self, article_id: int, payload: dict[str, object]) -> dict[str, object]:
         """Update an existing article on the remote platform.
 
         Args:

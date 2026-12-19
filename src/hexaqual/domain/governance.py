@@ -9,9 +9,8 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import Enum, StrEnum
 from pathlib import Path
-from typing import Any
 
 from pydantic import Field
 
@@ -41,8 +40,10 @@ __all__ = [
 ]
 
 
-class _UnsetType:
+class _UnsetType(Enum):
     """Sentinel type representing an unset argument or value."""
+
+    UNSET = "<UNSET>"
 
     def __repr__(self) -> str:
         return "<UNSET>"
@@ -51,7 +52,7 @@ class _UnsetType:
         return False
 
 
-UNSET: Any = _UnsetType()
+UNSET: _UnsetType = _UnsetType.UNSET
 
 
 class CheckStatus(StrEnum):
@@ -224,7 +225,7 @@ class CheckDiagramsCommand(Command):
     repo_root: Path
     fix: bool = False
     skip: bool = False
-    precomputed_result: Any = UNSET
+    precomputed_result: CheckResult | _UnsetType | None = UNSET
 
 
 def resolve_default_parallelism() -> int:

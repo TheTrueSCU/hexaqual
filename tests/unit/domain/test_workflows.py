@@ -40,7 +40,9 @@ def test_workflow_test_case_build_event_payload() -> None:
         labels=("ci:local-only", "ci:skip-mutation"),
     )
     pr_payload = pr_case.build_event_payload()
-    assert pr_payload["pull_request"]["labels"] == [
+    pr_meta = pr_payload["pull_request"]
+    assert isinstance(pr_meta, dict)
+    assert pr_meta["labels"] == [
         {"name": "ci:local-only"},
         {"name": "ci:skip-mutation"},
     ]
