@@ -718,6 +718,27 @@ class SubprocessIacAuditorAdapter(IacAuditorPort):
             )
             findings = _parse_prowler_json(raw_payload, effective_root)
 
+        if not findings and code not in (0, 3) and not strict:
+            err_lower = err.lower()
+            if any(
+                marker in err_lower
+                for marker in (
+                    "credential",
+                    "authentication",
+                    "unauthorized",
+                    "token",
+                    "not configured",
+                )
+            ):
+                return IacToolResult(
+                    tool=IacToolName.PROWLER,
+                    category=IacCategory.POSTURE,
+                    status=IacCheckStatus.SKIP,
+                    duration=dur,
+                    targets_checked=1,
+                    details=f"Prowler {provider} skipped (credentials unavailable)",
+                )
+
         if findings or code not in (0, 3):
             return IacToolResult(
                 tool=IacToolName.PROWLER,

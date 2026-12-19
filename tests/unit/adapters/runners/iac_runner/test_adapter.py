@@ -616,6 +616,7 @@ def test_run_prowler_missing_and_findings(tmp_path: Path) -> None:
             side_effect=[
                 (3, ocsf_fail, "", 0.1),
                 (0, "[]", "", 0.1),
+                (1, "", "Missing GitHub authentication token", 0.1),
             ],
         ),
     ):
@@ -624,3 +625,5 @@ def test_run_prowler_missing_and_findings(tmp_path: Path) -> None:
         assert len(res_fail.findings) == 1
         res_pass = adapter.run_prowler(provider="github", repo_root=tmp_path)
         assert res_pass.status == IacCheckStatus.PASS
+        res_no_creds = adapter.run_prowler(provider="github", strict=False, repo_root=tmp_path)
+        assert res_no_creds.status == IacCheckStatus.SKIP

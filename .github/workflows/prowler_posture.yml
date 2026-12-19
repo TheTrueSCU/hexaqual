@@ -1,0 +1,89 @@
+name: Reusable Prowler Security Posture Audit
+
+on:
+  workflow_call:
+    inputs:
+      provider:
+        description: Prowler provider subcommand (github, aws, gcp, azure, kubernetes)
+        required: false
+        type: string
+        default: github
+      severity:
+        description: Comma-separated Prowler severity filter
+        required: false
+        type: string
+        default: critical,high
+      strict:
+        description: Fail if Prowler binary or credentials are unavailable
+        required: false
+        type: boolean
+        default: false
+      target_arg:
+        description: Optional single target argument forwarded via --arg
+        required: false
+        type: string
+        default: ""
+      hexaqual_spec:
+        description: Package specifier for hexaqual CLI
+        required: false
+        type: string
+        default: hexaqual>=0.14.6
+    secrets:
+      PROWLER_GITHUB_TOKEN:
+        description: Optional GitHub token with org/repo read permissions for prowler github
+        required: false
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prowler-posture:
+    name: Prowler Posture (${{ inputs.provider || 'github' }})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Run Prowler Posture Audit
+        env:
+          GITHUB_TOKEN: ${{ secrets.PROWLER_GITHUB_TOKEN || github.token }}
+          PROVIDER: ${{ inputs.provider || 'github' }}
+          SEVERITY: ${{ inputs.severity || 'critical,high' }}
+          STRICT: ${{ inputs.strict == true && 'true' || 'false' }}
+          TARGET_ARG: ${{ inputs.target_arg || '' }}
+          HEXAQUAL_SPEC: ${{ inputs.hexaqual_spec || 'hexaqual>=0.14.6' }}
+        run: |
+          args=(
+            iac posture
+            --provider "$PROVIDER"
+            --severity "$SEVERITY"
+            --step-summary
+            -f json
+          )
+          if [ "$STRICT" = "true" ]; then
+            args+=(--strict)
+          fi
+          if [ -n "$TARGET_ARG" ]; then
+            args+=(--arg "$TARGET_ARG")
+          fi
+          uvx --python 3.13 --with prowler --from "$HEXAQUAL_SPEC" hexaqual "${args[@]}" > prowler-posture-report.json
+
+      - name: Upload Prowler Posture Report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
+        with:
+          name: prowler-posture-${{ inputs.provider || 'github' }}
+          path: prowler-posture-report.json
+          retention-days: 30
+          if-no-files-found: ignore
