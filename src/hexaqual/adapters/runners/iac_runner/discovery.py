@@ -112,11 +112,12 @@ def _resolve_tool_binary(tool: IacToolName) -> tuple[str, str | None]:
     """Resolve binary name and path for a given ``IacToolName``."""
     if tool in (IacToolName.TOFU_FMT, IacToolName.TOFU_VALIDATE):
         return _resolve_tofu_binary()
-    if tool == IacToolName.CHECKOV:
-        venv_bin = Path(sys.executable).parent / "checkov"
+    if tool in (IacToolName.CHECKOV, IacToolName.PROWLER):
+        binary = tool.value
+        venv_bin = Path(sys.executable).parent / binary
         if venv_bin.is_file():
-            return "checkov", str(venv_bin)
-        return "checkov", shutil.which("checkov")
+            return binary, str(venv_bin)
+        return binary, shutil.which(binary)
 
     binary_map = {
         IacToolName.TFLINT: "tflint",

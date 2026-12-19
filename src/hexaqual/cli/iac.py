@@ -21,6 +21,7 @@ from hexaqual.domain.iac import (
     DiscoverIacAssetsCommand,
     IacToolName,
     RunIacAuditCommand,
+    RunProwlerAuditCommand,
 )
 
 __all__ = [
@@ -28,6 +29,7 @@ __all__ = [
     "iac_check",
     "iac_discover",
     "iac_fmt",
+    "iac_posture",
 ]
 
 iac_app = typer.Typer(
@@ -315,6 +317,88 @@ def iac_fmt(
             strict=strict,
         )
     )
+    exit_code = presenter.present_iac_audit(report)
+    if exit_code != 0:
+        raise typer.Exit(code=exit_code)
+
+
+@iac_app.command("posture")
+def iac_posture(
+    provider: str = typer.Option(
+        "github",
+        "--provider",
+        help="Prowler provider subcommand (e.g. 'github', 'aws', 'gcp', 'kubernetes').",
+    ),
+    severity: str | None = typer.Option(
+        None,
+        "--severity",
+        help="Optional comma-separated Prowler severity filter (e.g. 'critical,high').",
+    ),
+    arg: list[str] | None = typer.Option(
+        None,
+        "--arg",
+        help="Extra argument forwarded to 'prowler <provider>' (repeatable).",
+    ),
+    strict: bool = typer.Option(
+        False,
+        "--strict",
+        help="Fail instead of skip if 'prowler' binary is missing.",
+    ),
+    format_type: str = format_option(
+        default="table",
+        help_text="Output presentation format (table, rich, json, markdown, auto).",
+    ),
+    step_summary: bool = summary_option(
+        help_text="Append Markdown posture summary to $GITHUB_STEP_SUMMARY.",
+    ),
+    root: Path | None = typer.Option(
+        None,
+        "--root",
+        help="Target repository root directory (defaults to auto-detected repo root).",
+    ),
+) -> None:
+    """Execute Prowler cloud or GitHub security posture checks.
+
+    Args:
+        provider: Prowler provider subcommand.
+        severity: Optional comma-separated Prowler severity filter.
+        arg: Optional repeatable extra CLI arguments for Prowler.
+        strict: Fail instead of skip when ``prowler`` binary is missing.
+        format_type: Presentation format (``table``, ``rich``, ``json``, ``markdown``, ``auto``).
+        step_summary: Whether to append Markdown report to ``$GITHUB_STEP_SUMMARY``.
+        root: Optional target repository root directory.
+
+    Raises:
+        typer.BadParameter: If an unsupported format is provided.
+        typer.Exit: If any Prowler posture finding or strict check fails.
+    """
+    from hexaqual.adapters.presenters.iac import (
+        MarkdownIacPresenterAdapter,
+        create_iac_presenter,
+    )
+    from hexaqual.infra.bootstrap import create_governance_bus
+
+    repo_root = _resolve_root_dir(root)
+    resolved_fmt = resolve_format(format_type, default_tty="table", default_pipe="json")
+    try:
+        presenter = create_iac_presenter(format_type=resolved_fmt)
+    except ValueError as err:
+        raise typer.BadParameter(str(err), param_hint="--format") from err
+
+    bus = create_governance_bus(repo_root=repo_root)
+    report = bus.dispatch(
+        RunProwlerAuditCommand(
+            repo_root=repo_root,
+            provider=provider,
+            target_args=tuple(arg) if arg else (),
+            severity=severity,
+            strict=strict,
+        )
+    )
+    if step_summary:
+        md_text = MarkdownIacPresenterAdapter().render_iac_audit_markdown(report)
+        append_step_summary(md_text)
+
     exit_code = presenter.present_iac_audit(report)
     if exit_code != 0:
         raise typer.Exit(code=exit_code)

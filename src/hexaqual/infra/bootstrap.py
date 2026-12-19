@@ -74,6 +74,7 @@ from hexaqual.domain.governance import (
 from hexaqual.domain.iac import (
     DiscoverIacAssetsCommand,
     RunIacAuditCommand,
+    RunProwlerAuditCommand,
 )
 from hexaqual.domain.pypi import (
     BuildPackagesCommand,
@@ -133,6 +134,7 @@ from hexaqual.infra.handlers.governance import (
 from hexaqual.infra.handlers.iac import (
     DiscoverIacAssetsHandler,
     RunIacAuditHandler,
+    RunProwlerAuditHandler,
 )
 from hexaqual.infra.handlers.pypi import (
     BuildPackagesHandler,
@@ -381,6 +383,9 @@ def create_governance_bus(
 
     run_iac_handler = RunIacAuditHandler(actual_iac_auditor)
     registry.register(RunIacAuditCommand, run_iac_handler.handle)
+
+    run_prowler_handler = RunProwlerAuditHandler(actual_iac_auditor)
+    registry.register(RunProwlerAuditCommand, run_prowler_handler.handle)
 
     # 11. Register GitHub Actions workflow auditing handler
     workflow_auditor = SubprocessWorkflowAuditorAdapter()

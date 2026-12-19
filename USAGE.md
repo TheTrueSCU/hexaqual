@@ -1129,6 +1129,7 @@ Usage: hexaqual iac [OPTIONS] COMMAND [ARGS]...
 │ discover  Discover IaC artifacts and inspect external analyzer binary        │
 │           readiness.                                                         │
 │ fmt       Check or apply canonical HCL formatting via ``tofu fmt``.          │
+│ posture   Execute Prowler cloud or GitHub security posture checks.           │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -1295,6 +1296,49 @@ Usage: hexaqual iac [OPTIONS] COMMAND [ARGS]...
 Try 'hexaqual iac --help' for help.
 ╭─ Error ──────────────────────────────────────────────────────────────────────╮
 │ No such command 'misconfiguration'.                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+#### `hexaqual iac posture`
+
+```text
+Usage: hexaqual iac posture [OPTIONS]
+
+ Execute Prowler cloud or GitHub security posture checks.
+
+ Args:
+     provider: Prowler provider subcommand.
+     severity: Optional comma-separated Prowler severity filter.
+     arg: Optional repeatable extra CLI arguments for Prowler.
+     strict: Fail instead of skip when ``prowler`` binary is missing.
+     format_type: Presentation format (``table``, ``rich``, ``json``,
+ ``markdown``, ``auto``).
+     step_summary: Whether to append Markdown report to
+ ``$GITHUB_STEP_SUMMARY``.
+     root: Optional target repository root directory.
+
+ Raises:
+     typer.BadParameter: If an unsupported format is provided.
+     typer.Exit: If any Prowler posture finding or strict check fails.
+
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --provider          <str>        Prowler provider subcommand (e.g. 'github', │
+│                                  'aws', 'gcp', 'kubernetes').                │
+│                                  [default: github]                           │
+│ --severity          <str>        Optional comma-separated Prowler severity   │
+│                                  filter (e.g. 'critical,high').              │
+│ --arg               <list[str]>  Extra argument forwarded to 'prowler        │
+│                                  <provider>' (repeatable).                   │
+│ --strict            <bool>       Fail instead of skip if 'prowler' binary is │
+│                                  missing.                                    │
+│ --format    -f      <str>        Output presentation format (table, rich,    │
+│                                  json, markdown, auto).                      │
+│                                  [default: table]                            │
+│ --summary   -s      <bool>       Append Markdown posture summary to          │
+│                                  $GITHUB_STEP_SUMMARY.                       │
+│ --root              <path>       Target repository root directory (defaults  │
+│                                  to auto-detected repo root).                │
+│ --help              <bool>       Show this message and exit.                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 

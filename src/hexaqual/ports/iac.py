@@ -188,6 +188,28 @@ class IacAuditorPort(ABC):
             ``IacToolResult`` containing ShellCheck diagnostics.
         """
 
+    @abstractmethod
+    def run_prowler(
+        self,
+        provider: str = "github",
+        target_args: tuple[str, ...] = (),
+        severity: str | None = None,
+        strict: bool = False,
+        repo_root: Path | None = None,
+    ) -> IacToolResult:
+        """Run Prowler cloud or GitHub posture audit checks.
+
+        Args:
+            provider: Prowler provider subcommand (e.g. ``github``, ``aws``, ``gcp``).
+            target_args: Optional extra CLI arguments forwarded to ``prowler <provider>``.
+            severity: Optional comma-separated Prowler severity filter.
+            strict: Whether missing ``prowler`` binary fails instead of skip.
+            repo_root: Optional repository root for relative path normalization.
+
+        Returns:
+            ``IacToolResult`` containing parsed Prowler posture findings.
+        """
+
 
 class IacPresenterPort(ABC):
     """Abstract port for rendering IaC audit and discovery reports across formats."""

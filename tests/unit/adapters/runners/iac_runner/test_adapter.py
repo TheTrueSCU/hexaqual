@@ -582,3 +582,48 @@ def test_iac_runner_missing_binaries_empty_and_malformed_json(tmp_path: Path) ->
         val_fail = adapter.run_tofu_validate(tmp_path, (tf_dir,))
         assert val_fail.status == IacCheckStatus.FAIL
         assert "broken hcl" in val_fail.findings[0].message
+
+
+def test_run_prowler_missing_and_findings(tmp_path: Path) -> None:
+    """Verify run_prowler skips/fails on missing binary and parses OCSF findings."""
+    adapter = SubprocessIacAuditorAdapter()
+    with (
+        patch(
+            "hexaqual.adapters.runners.iac_runner.discovery.Path.is_file",
+            return_value=False,
+        ),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value=None,
+        ),
+    ):
+        skipped = adapter.run_prowler(provider="github", strict=False, repo_root=tmp_path)
+        assert skipped.status == IacCheckStatus.SKIP
+        failed = adapter.run_prowler(provider="github", strict=True, repo_root=tmp_path)
+        assert failed.status == IacCheckStatus.FAIL
+
+    ocsf_fail = (
+        '[{"status_code":"FAIL","finding_info":{"uid":"gh_1"},'
+        '"severity":"high","status_detail":"Missing protection"}]'
+    )
+    with (
+        patch(
+            "hexaqual.adapters.runners.iac_runner.discovery.shutil.which",
+            return_value="/usr/bin/prowler",
+        ),
+        patch(
+            "hexaqual.adapters.runners.iac_runner.adapter._execute_subprocess",
+            side_effect=[
+                (3, ocsf_fail, "", 0.1),
+                (0, "[]", "", 0.1),
+                (1, "", "Missing GitHub authentication token", 0.1),
+            ],
+        ),
+    ):
+        res_fail = adapter.run_prowler(provider="github", severity="high", repo_root=tmp_path)
+        assert res_fail.status == IacCheckStatus.FAIL
+        assert len(res_fail.findings) == 1
+        res_pass = adapter.run_prowler(provider="github", repo_root=tmp_path)
+        assert res_pass.status == IacCheckStatus.PASS
+        res_no_creds = adapter.run_prowler(provider="github", strict=False, repo_root=tmp_path)
+        assert res_no_creds.status == IacCheckStatus.SKIP

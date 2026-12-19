@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tempfile
 from pathlib import Path
 
 from hexaqual.adapters.runners.iac_runner.discovery import (
@@ -20,6 +21,7 @@ from hexaqual.adapters.runners.iac_runner.discovery import (
 from hexaqual.adapters.runners.iac_runner.parsers import (
     _parse_checkov_json,
     _parse_hadolint_json,
+    _parse_prowler_json,
     _parse_shellcheck_json,
     _parse_tflint_json,
     _parse_tofu_fmt_paths,
@@ -667,4 +669,93 @@ class SubprocessIacAuditorAdapter(IacAuditorPort):
             targets_checked=len(shell_scripts),
             findings=tuple(findings),
             details=f"Shell scripts clean ({len(shell_scripts)} file(s))",
+        )
+
+    def run_prowler(
+        self,
+        provider: str = "github",
+        target_args: tuple[str, ...] = (),
+        severity: str | None = None,
+        strict: bool = False,
+        repo_root: Path | None = None,
+    ) -> IacToolResult:
+        """Run Prowler cloud or GitHub posture audit checks.
+
+        Args:
+            provider: Prowler provider subcommand (e.g. ``github``, ``aws``, ``gcp``).
+            target_args: Optional extra CLI arguments forwarded to ``prowler <provider>``.
+            severity: Optional comma-separated Prowler severity filter.
+            strict: Whether missing ``prowler`` binary fails instead of skip.
+            repo_root: Optional repository root for relative path normalization.
+
+        Returns:
+            ``IacToolResult`` containing parsed Prowler posture findings.
+        """
+        binary, resolved = _resolve_tool_binary(IacToolName.PROWLER)
+        if resolved is None:
+            return _missing_binary_result(IacToolName.PROWLER, IacCategory.POSTURE, binary, strict)
+
+        effective_root = repo_root or Path.cwd()
+        with tempfile.TemporaryDirectory(prefix="hexaqual-prowler-") as tmp_dir:
+            cmd = [
+                resolved,
+                provider,
+                "--output-formats",
+                "json-ocsf",
+                "--output-directory",
+                tmp_dir,
+                "--no-banner",
+            ]
+            if severity:
+                cmd.extend(["--severity", severity])
+            if target_args:
+                cmd.extend(target_args)
+
+            code, out, err, dur = _execute_subprocess(cmd, cwd=effective_root)
+            json_files = sorted(Path(tmp_dir).glob("*.json"))
+            raw_payload = (
+                "\n".join(p.read_text(encoding="utf-8") for p in json_files) if json_files else out
+            )
+            findings = _parse_prowler_json(raw_payload, effective_root)
+
+        if not findings and code not in (0, 3) and not strict:
+            err_lower = err.lower()
+            if any(
+                marker in err_lower
+                for marker in (
+                    "credential",
+                    "authentication",
+                    "unauthorized",
+                    "token",
+                    "not configured",
+                )
+            ):
+                return IacToolResult(
+                    tool=IacToolName.PROWLER,
+                    category=IacCategory.POSTURE,
+                    status=IacCheckStatus.SKIP,
+                    duration=dur,
+                    targets_checked=1,
+                    details=f"Prowler {provider} skipped (credentials unavailable)",
+                )
+
+        if findings or code not in (0, 3):
+            return IacToolResult(
+                tool=IacToolName.PROWLER,
+                category=IacCategory.POSTURE,
+                status=IacCheckStatus.FAIL,
+                duration=dur,
+                targets_checked=1,
+                findings=tuple(findings),
+                details=f"{len(findings)} Prowler {provider} posture failure(s)",
+                error_output=err.strip() if not findings else "",
+            )
+
+        return IacToolResult(
+            tool=IacToolName.PROWLER,
+            category=IacCategory.POSTURE,
+            status=IacCheckStatus.PASS,
+            duration=dur,
+            targets_checked=1,
+            details=f"Prowler {provider} posture clean",
         )
