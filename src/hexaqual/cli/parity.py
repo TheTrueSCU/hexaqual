@@ -84,7 +84,7 @@ def parity_extras(
         Driving adapter validating subpackage extras forwarding into umbrella packaging.
     """
     from hexaqual.adapters.presenters.dependency import create_dependency_presenter
-    from hexaqual.domain.dependencies import AuditExtrasParityCommand
+    from hexaqual.domain.dependencies import AuditExtrasParityCommand, ExtrasAuditResult
     from hexaqual.infra.bootstrap import create_governance_bus
     from hexaqual.infra.workspace import get_repo_root
 
@@ -92,7 +92,15 @@ def parity_extras(
     bus = create_governance_bus(repo_root=root)
     res = bus.dispatch(AuditExtrasParityCommand(repo_root=root, generate_diagram=diagram))
     presenter = create_dependency_presenter(format_type=format_type)
-    exit_code = presenter.present_extras_parity(res)
+    if diagram:
+        # The handler returns a Mermaid string (not an ExtrasAuditResult) in diagram mode;
+        # presenters ignore ``result`` when ``diagram`` is supplied.
+        exit_code = presenter.present_extras_parity(
+            ExtrasAuditResult(violations=(), total_packages_checked=0),
+            diagram=str(res),
+        )
+    else:
+        exit_code = presenter.present_extras_parity(res)
     if exit_code != 0:
         raise typer.Exit(code=exit_code)
 

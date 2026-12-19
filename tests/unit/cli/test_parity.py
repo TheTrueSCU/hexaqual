@@ -85,6 +85,16 @@ def test_parity_extras() -> None:
         assert res.exit_code == 0
 
 
+def test_parity_extras_diagram() -> None:
+    """Test parity extras --diagram renders the Mermaid string without crashing."""
+    mock_bus = MagicMock()
+    mock_bus.dispatch.return_value = "graph LR\n    A --> B"
+    with patch("hexaqual.infra.bootstrap.create_governance_bus", return_value=mock_bus):
+        res = runner.invoke(parity_app, ["extras", "--diagram"])
+        assert res.exit_code == 0
+        assert "graph LR" in res.stdout
+
+
 def test_parity_architecture_clean() -> None:
     """Test parity architecture with zero errors."""
     with patch(

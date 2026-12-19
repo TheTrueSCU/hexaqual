@@ -23,8 +23,11 @@ IGNORED_DIRS = {
     ".complexipy_cache",
     ".git",
     ".hypothesis",
+    ".mypy_cache",
+    ".nox",
     ".pytest_cache",
     ".ruff_cache",
+    ".tox",
     ".venv",
     "dist",
     "graphify-out",
@@ -33,6 +36,7 @@ IGNORED_DIRS = {
 }
 
 LINK_PATTERN = re.compile(r"\[(?:[^\]]*)\]\(([^)]+)\)")
+SCHEME_PATTERN = re.compile(r"^[a-z][a-z0-9+.-]*://", re.IGNORECASE)
 REF_LINK_PATTERN = re.compile(r"^\s*\[[^\]]+\]:\s*(\S+)")
 HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.+)$")
 HTML_ANCHOR_PATTERN = re.compile(r'<a\s+(?:[^>]*\s+)?(?:id|name)=["\']([^"\']+)["\']')
@@ -60,7 +64,7 @@ def slugify_heading(heading: str) -> str:
         flags=re.IGNORECASE,
     )
     text = re.sub(r"[^\w\s-]", "", text)
-    text = re.sub(r"[\s_]+", "-", text)
+    text = re.sub(r"\s+", "-", text)
     return text.strip("-")
 
 
@@ -118,9 +122,15 @@ def _extract_raw_links(line: str) -> list[str]:
 
 
 def _is_external_link(target: str) -> bool:
-    """Return True if link target points to an external URL or protocol."""
+    """Return True if link target points to an external URL or protocol.
+
+    Notes/Architectural Intent:
+        Any ``scheme://`` target (e.g. ``devto://`` draft cross-links resolved at publish
+        time, or absolute ``file://`` agent pointers) is not a repo-relative path and is
+        therefore out of scope for relative link validation.
+    """
     protocols = ("http://", "https://", "mailto:", "ftp:", "data:", "javascript:")
-    return any(target.startswith(proto) for proto in protocols)
+    return target.startswith(protocols) or bool(SCHEME_PATTERN.match(target))
 
 
 def _validate_same_file_anchor(

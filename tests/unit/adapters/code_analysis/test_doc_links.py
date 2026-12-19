@@ -24,6 +24,8 @@ def test_slugify_heading() -> None:
     assert slugify_heading("1. Overview & Setup!") == "1-overview-setup"
     assert slugify_heading("### Advanced Topic (v2)") == "advanced-topic-v2"
     assert slugify_heading("Code: `<MyClass>`") == "code-myclass"
+    # Underscores are preserved (matches GitHub / Python-Markdown / Zensical slugs).
+    assert slugify_heading("Port-Injected `get_logger`") == "port-injected-get_logger"
 
 
 def test_extract_anchors_from_file(tmp_path: Path) -> None:
@@ -98,3 +100,20 @@ def test_check_doc_links_handler(tmp_path: Path) -> None:
 
     assert report.is_successful
     assert report.scanned_files_count == 1
+
+
+def test_scan_doc_links_ignores_scheme_links_and_tool_dirs(tmp_path: Path) -> None:
+    """Custom-scheme links and tool cache directories must not be reported as broken."""
+    (tmp_path / "doc.md").write_text(
+        "[draft](devto://some-article) [abs](file:///does/not/exist.md) [ok](#h)\n\n# H\n",
+        encoding="utf-8",
+    )
+    nox_dir = tmp_path / ".nox" / "env"
+    nox_dir.mkdir(parents=True)
+    (nox_dir / "vendored.md").write_text("[bad](missing.md)\n", encoding="utf-8")
+
+    report = scan_doc_links(target_path=tmp_path, repo_root=tmp_path)
+
+    assert report.is_successful is True
+    assert report.scanned_files_count == 1
+    assert report.total_links_count == 1
