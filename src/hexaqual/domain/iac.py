@@ -29,6 +29,7 @@ __all__ = [
     "IacToolResult",
     "normalize_severity",
     "RunIacAuditCommand",
+    "RunProwlerAuditCommand",
 ]
 
 
@@ -39,6 +40,7 @@ class IacCategory(StrEnum):
     DOCKER = "docker"
     KUBERNETES = "kubernetes"
     SHELL = "shell"
+    POSTURE = "posture"
 
 
 class IacToolName(StrEnum):
@@ -51,6 +53,7 @@ class IacToolName(StrEnum):
     CHECKOV = "checkov"
     HADOLINT = "hadolint"
     SHELLCHECK = "shellcheck"
+    PROWLER = "prowler"
 
 
 class IacCheckStatus(StrEnum):
@@ -234,3 +237,13 @@ class RunIacAuditCommand(Command):
     severity: str = "HIGH,CRITICAL"
     shellcheck_severity: str = "warning"
     hadolint_threshold: str = "warning"
+
+
+class RunProwlerAuditCommand(Command):
+    """CQRS command requesting Prowler cloud or GitHub posture audit."""
+
+    repo_root: Path
+    provider: str = "github"
+    target_args: tuple[str, ...] = ()
+    severity: str | None = None
+    strict: bool = False

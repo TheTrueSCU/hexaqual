@@ -30,6 +30,7 @@ def test_iac_ports_are_abstract() -> None:
         "run_checkov",
         "run_hadolint",
         "run_shellcheck",
+        "run_prowler",
     }
     assert IacAuditorPort.__abstractmethods__ == expected_auditor_methods
 

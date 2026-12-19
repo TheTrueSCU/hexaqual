@@ -20,12 +20,14 @@ from hexaqual.domain.iac import (
     IacToolName,
     IacToolResult,
     RunIacAuditCommand,
+    RunProwlerAuditCommand,
 )
 from hexaqual.ports.iac import IacAuditorPort
 
 __all__ = [
     "DiscoverIacAssetsHandler",
     "RunIacAuditHandler",
+    "RunProwlerAuditHandler",
 ]
 
 _CANONICAL_TOOL_ORDER: tuple[IacToolName, ...] = (
@@ -179,5 +181,42 @@ class RunIacAuditHandler:
             inventory=inventory,
             results=results,
             total_duration=total_duration,
+            exit_code=exit_code,
+        )
+
+
+class RunProwlerAuditHandler:
+    """CQRS handler executing Prowler cloud and GitHub posture audits."""
+
+    def __init__(self, auditor: IacAuditorPort) -> None:
+        """Initialize with an ``IacAuditorPort`` implementation.
+
+        Args:
+            auditor: Concrete ``IacAuditorPort`` runner.
+        """
+        self._auditor = auditor
+
+    def handle(self, command: RunProwlerAuditCommand) -> IacAuditReport:
+        """Execute Prowler posture audit via ``IacAuditorPort``.
+
+        Args:
+            command: ``RunProwlerAuditCommand`` specifying provider and policy flags.
+
+        Returns:
+            Aggregated ``IacAuditReport`` containing the Prowler ``IacToolResult``.
+        """
+        result = self._auditor.run_prowler(
+            provider=command.provider,
+            target_args=command.target_args,
+            severity=command.severity,
+            strict=command.strict,
+            repo_root=command.repo_root,
+        )
+        exit_code = 1 if result.status == IacCheckStatus.FAIL else 0
+        return IacAuditReport(
+            repo_root=command.repo_root,
+            inventory=IacAssetInventory(),
+            results=(result,),
+            total_duration=result.duration,
             exit_code=exit_code,
         )
