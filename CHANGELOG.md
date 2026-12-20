@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.15.2 (2026-12-19)
+
+### Features
+* **Deterministic File-Size Gate (`hexaqual statements check-file-size`)**:
+  - Added `hexaqual.adapters.code_analysis.file_size`, `hexaqual statements check-file-size`, and the `hexaqual-file-size` pre-commit hook (`files: src/.*\.py$`).
+  - Default ceiling is `800` lines for non-test, non-migration `.py` files under `src/`, with explicit per-file overrides via `# hexaqual: max-lines=N` (in-file header pragma) or `[tool.hexaqual.modularity].overrides` (`pyproject.toml`).
+  - Fails loudly if both override sources target the same file or if any value is non-positive, non-integer, or duplicated.
+
 ## v0.15.1 (2026-12-19)
 
 ### Fixes
