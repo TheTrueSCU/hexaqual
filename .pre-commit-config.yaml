@@ -44,6 +44,12 @@ repos:
         language: system
         files: /(domain|ports)/.*\.py$
         pass_filenames: true
+      - id: hexaqual-file-size
+        name: hexaqual src/ file-size gate
+        entry: uv run hexaqual statements check-file-size
+        language: system
+        files: src/.*\.py$
+        pass_filenames: true
       - id: hexaqual-pre-push
         name: hexaqual pre-push sanity gate
         entry: uv run hexaqual sanity -a --skip-tests --skip-diagrams

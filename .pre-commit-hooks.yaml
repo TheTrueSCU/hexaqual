@@ -34,6 +34,14 @@
   files: /(domain|ports)/.*\.py$
   pass_filenames: true
 
+- id: hexaqual-file-size
+  name: hexaqual src/ file-size gate
+  description: Enforce max-lines modularity ceiling for src/ Python modules with conflict-checked overrides
+  entry: uv run hexaqual statements check-file-size
+  language: system
+  files: src/.*\.py$
+  pass_filenames: true
+
 - id: hexaqual-linter
   name: hexaqual hexagonal import boundaries
   description: Validate hexagonal package import boundaries via import-linter
