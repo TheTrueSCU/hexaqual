@@ -282,3 +282,41 @@ def test_partition_operators_lpt_balancing_and_edges() -> None:
     assert flattened == ["arithmetic", "boolean", "boundary", "comparison", "return"]
     assert shards[0] == ["boolean"]
     assert sorted(shards[3]) == ["arithmetic", "return"]
+
+
+def test_split_heavy_operator_group_isolates_boolean_files(tmp_path: Path) -> None:
+    """Verify oversized multi-file boolean shards split while light/other shards stay grouped."""
+    files = []
+    for idx in range(3):
+        rel = f"mod_{idx}.py"
+        path = tmp_path / rel
+        # Dense boolean expressions so combined weight exceeds max_op_weight
+        lines = ["def f(a, b, c, d):"]
+        for _ in range(12):
+            lines.append("    if a and b or not c and d: return True")
+        lines.append("    return False")
+        path.write_text("\n".join(lines), encoding="utf-8")
+        files.append(rel)
+
+    # Non-boolean operator shard stays grouped
+    non_bool = slicing_mod.split_heavy_operator_group(
+        tmp_path, files, ["arithmetic"], max_op_weight=20
+    )
+    assert non_bool == [files]
+
+    # Single-file group stays intact
+    single = slicing_mod.split_heavy_operator_group(
+        tmp_path, [files[0]], ["boolean"], max_op_weight=20
+    )
+    assert single == [[files[0]]]
+
+    # Heavy multi-file boolean shard splits into 1 file per slice
+    split = slicing_mod.split_heavy_operator_group(tmp_path, files, ["boolean"], max_op_weight=20)
+    assert len(split) == 3
+    assert sorted(p for grp in split for p in grp) == sorted(files)
+
+    # Light threshold (high cap) keeps files grouped
+    grouped = slicing_mod.split_heavy_operator_group(
+        tmp_path, files, ["boolean"], max_op_weight=10_000
+    )
+    assert grouped == [files]
