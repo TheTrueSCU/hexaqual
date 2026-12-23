@@ -1,0 +1,9 @@
+WEBVTT
+
+1
+00:00:00.500 --> 00:00:02.135
+Run the default Hello World greeting
+
+2
+00:00:02.135 --> 00:00:05.270
+Pass a custom --name option

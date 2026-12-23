@@ -45,3 +45,71 @@ Validate package distribution versions against PyPI, build wheel and sdist archi
   <source src="assets/demos/hexaqual-reproducible-release.webm" type="video/webm">
   <track label="English" kind="subtitles" srclang="en" src="assets/demos/hexaqual-reproducible-release.vtt" default>
 </video>
+
+---
+
+## Narrator SDK Examples
+
+Minimal, runnable reference demos showcasing all three narrators in `hexaqual.adapters.testing`. Run them anytime without delay in CI, or pass `RECORD_DEMO=1` to regenerate the videos and WebVTT captions below:
+
+```bash
+RECORD_DEMO=1 uv run pytest tests/e2e/test_narrator_examples.py -m demo
+```
+
+### 5. Hello World CLI (`CliNarrator`)
+
+Records a Typer CLI invocation into a themed terminal window with synchronized `.vtt` subtitles.
+
+<video controls autoplay loop muted playsinline width="100%" style="border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.4);">
+  <source src="assets/demos/example-cli-hello.webm" type="video/webm">
+  <track label="English" kind="subtitles" srclang="en" src="assets/demos/example-cli-hello.vtt" default>
+</video>
+
+```python
+from hexaqual.adapters.testing import CliNarrator
+
+narrator = CliNarrator(app, output_name="example-cli-hello", bin_name="hello")
+narrator.step("Run the default Hello World greeting")
+res = narrator.run_command([])
+assert "Hello, World!" in res.stdout
+narrator.finish()
+```
+
+### 6. Captioned Hello World Webpage (`WebNarrator`)
+
+Injects a virtual cursor and live subtitle banner, interpolates smooth mouse motion via `smart_click()`, and exports WebVTT captions alongside the Playwright `.webm` recording.
+
+<video controls autoplay loop muted playsinline width="100%" style="border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.4);">
+  <source src="assets/demos/example-web-hello.webm" type="video/webm">
+  <track label="English" kind="subtitles" srclang="en" src="assets/demos/example-web-hello.vtt" default>
+</video>
+
+```python
+from hexaqual.adapters.testing import WebNarrator
+
+narrator = WebNarrator(page, output_name="example-web-hello")
+narrator.goto(url, caption="Open the Hello World web app")
+narrator.fill(page.locator("#name-input"), "Hexaqual", caption="Type a name")
+narrator.click(page.locator("#greet-btn"), caption="Click Greet to update the page")
+narrator.finish()
+```
+
+### 7. CRUD CLI + Live Dashboard (`SplitViewNarrator`)
+
+Pairs a live browser UI `<iframe>` with a mirrored CLI terminal pane on a single `time.monotonic()` timeline and shared WebVTT caption bar.
+
+<video controls autoplay loop muted playsinline width="100%" style="border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.4);">
+  <source src="assets/demos/example-split-crud.webm" type="video/webm">
+  <track label="English" kind="subtitles" srclang="en" src="assets/demos/example-split-crud.vtt" default>
+</video>
+
+```python
+from hexaqual.adapters.testing import SplitViewNarrator
+
+narrator = SplitViewNarrator(cli_app, url, page=page, output_name="example-split-crud", bin_name="items")
+narrator.open()
+narrator.step("Create two items from the CLI")
+narrator.run_command(["add", "1", "alpha"])
+narrator.click(narrator.ui_frame.locator("#refresh-btn"), caption="Refresh dashboard")
+narrator.finish()
+```

@@ -100,3 +100,31 @@ def test_testing_package_lazy_exports() -> None:
     assert testing_pkg.SplitViewNarrator.__name__ == "SplitViewNarrator"
     with pytest.raises(AttributeError, match="no attribute 'NoSuchThing'"):
         _ = testing_pkg.NoSuchThing
+
+
+def test_save_page_video_paths(tmp_path: Path) -> None:
+    """Verify save_page_video handles save_as, path() fallback, and missing video."""
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from hexaqual.adapters.testing.common import save_page_video
+
+    assert save_page_video(None, tmp_path / "none.webm") is None
+    assert save_page_video(SimpleNamespace(video=None), tmp_path / "no-vid.webm") is None
+
+    # save_as path closes open page before saving
+    target_save_as = tmp_path / "saved.webm"
+    page = MagicMock()
+    page.is_closed.return_value = False
+    page.video.save_as.side_effect = lambda dst: Path(dst).write_bytes(b"saved-bytes")
+    assert save_page_video(page, target_save_as) == target_save_as
+    page.close.assert_called_once()
+    assert target_save_as.read_bytes() == b"saved-bytes"
+
+    # path() fallback copies existing file
+    raw = tmp_path / "raw.webm"
+    raw.write_bytes(b"raw-bytes")
+    target_copy = tmp_path / "copied.webm"
+    page_fallback = SimpleNamespace(video=SimpleNamespace(path=lambda: str(raw)))
+    assert save_page_video(page_fallback, target_copy) == target_copy
+    assert target_copy.read_bytes() == b"raw-bytes"

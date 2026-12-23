@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.023 --> 00:00:00.723
+Start with an empty store
+
+2
+00:00:00.723 --> 00:00:01.564
+Create two items from the CLI
+
+3
+00:00:01.564 --> 00:00:04.901
+Refresh dashboard
+
+4
+00:00:04.901 --> 00:00:05.728
+Delete an item via the CLI and verify live UI sync
+
+5
+00:00:05.728 --> 00:00:09.145
+Confirm item removed

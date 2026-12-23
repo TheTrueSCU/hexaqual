@@ -10,13 +10,12 @@ Notes/Architectural Intent:
 from __future__ import annotations
 
 import html
-import shutil
 from pathlib import Path
 from typing import Any, Literal
 
 from typer.testing import CliRunner, Result
 
-from hexaqual.adapters.testing.common import BaseNarrator, run_typer_command
+from hexaqual.adapters.testing.common import BaseNarrator, run_typer_command, save_page_video
 from hexaqual.adapters.testing.cursor import smart_click
 from hexaqual.adapters.testing.events import TerminalEvent
 
@@ -354,13 +353,9 @@ class SplitViewNarrator(BaseNarrator):
         base_name = self.output_name or "split-demo"
         artifacts: dict[str, Path] = {"vtt": self.flush_captions(default_name=base_name)}
 
-        video = getattr(self.page, "video", None) if self.page is not None else None
-        if video is not None and hasattr(video, "path"):
-            raw_video = Path(video.path())
-            if raw_video.is_file():
-                target_video = self.output_dir / f"{base_name}.webm"
-                shutil.copy2(raw_video, target_video)
-                artifacts["webm"] = target_video
+        saved_video = save_page_video(self.page, self.output_dir / f"{base_name}.webm")
+        if saved_video is not None:
+            artifacts["webm"] = saved_video
 
         return artifacts
 

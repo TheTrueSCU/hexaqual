@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -250,6 +251,40 @@ class BaseNarrator:
             time.sleep(delay_seconds)
 
 
+def save_page_video(page: Any, target_path: Path) -> Path | None:
+    """Finalize and persist a Playwright page's recorded ``.webm`` video.
+
+    Args:
+        page: Playwright ``Page`` instance (or ``None`` when running headless without Playwright).
+        target_path: Destination ``.webm`` file path.
+
+    Returns:
+        Destination ``Path`` when a video file was written, otherwise ``None``.
+
+    Notes/Architectural Intent:
+        Playwright only flushes recorded WebM streams once the page closes. Closing
+        the page before calling ``video.save_as(...)`` prevents 0-byte artifacts in
+        both ``WebNarrator`` and ``SplitViewNarrator`` while staying compatible with
+        simple mock objects that only expose ``video.path()``.
+    """
+    video = getattr(page, "video", None) if page is not None else None
+    if video is None:
+        return None
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    if callable(getattr(video, "save_as", None)):
+        is_closed = getattr(page, "is_closed", None)
+        if callable(is_closed) and not is_closed():
+            page.close()
+        video.save_as(target_path)
+        return target_path if target_path.is_file() else None
+    if callable(getattr(video, "path", None)):
+        raw_video = Path(video.path())
+        if raw_video.is_file():
+            shutil.copy2(raw_video, target_path)
+            return target_path
+    return None
+
+
 __all__ = [
     "atomic_write_text",
     "BaseNarrator",
@@ -257,5 +292,6 @@ __all__ = [
     "format_vtt_time",
     "is_record_demo",
     "run_typer_command",
+    "save_page_video",
     "write_vtt",
 ]

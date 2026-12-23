@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 from typing import Any
 
-from hexaqual.adapters.testing.common import BaseNarrator
+from hexaqual.adapters.testing.common import BaseNarrator, save_page_video
 from hexaqual.adapters.testing.cursor import (
     CAPTION_BANNER_SCRIPT,
     VIRTUAL_CURSOR_SCRIPT,
@@ -68,17 +67,7 @@ class WebNarrator(BaseNarrator):
         if not self.record_mode:
             return
 
-        payload = json.dumps(caption)
-        self.page.evaluate(
-            f"""(() => {{
-                const banner = document.getElementById('hexaqual-caption-banner');
-                if (banner) {{
-                    banner.innerText = {payload};
-                    banner.style.display = 'block';
-                    banner.style.opacity = '1';
-                }}
-            }})();"""
-        )
+        self._render_banner(caption)
         self.page.wait_for_timeout(400)
 
     def goto(self, url: str, caption: str | None = None) -> None:
@@ -94,7 +83,21 @@ class WebNarrator(BaseNarrator):
         if self.record_mode:
             self.page.wait_for_timeout(600)
             if caption:
-                self.step(caption)
+                self._render_banner(caption)
+
+    def _render_banner(self, caption: str) -> None:
+        """Display ``caption`` in the injected overlay banner without creating a VTT cue."""
+        payload = json.dumps(caption)
+        self.page.evaluate(
+            f"""(() => {{
+                const banner = document.getElementById('hexaqual-caption-banner');
+                if (banner) {{
+                    banner.innerText = {payload};
+                    banner.style.display = 'block';
+                    banner.style.opacity = '1';
+                }}
+            }})();"""
+        )
 
     def click(self, locator: Any, caption: str | None = None, steps: int = 35) -> None:
         """Click a target element with smooth cursor interpolation when recording.
@@ -145,13 +148,9 @@ class WebNarrator(BaseNarrator):
         base_name = self.output_name or "demo"
         artifacts: dict[str, Path] = {"vtt": self.flush_captions(default_name=base_name)}
 
-        video = getattr(self.page, "video", None)
-        if video is not None and hasattr(video, "path"):
-            raw_video = Path(video.path())
-            if raw_video.is_file():
-                target_video = self.output_dir / f"{base_name}.webm"
-                shutil.copy2(raw_video, target_video)
-                artifacts["webm"] = target_video
+        saved_video = save_page_video(self.page, self.output_dir / f"{base_name}.webm")
+        if saved_video is not None:
+            artifacts["webm"] = saved_video
 
         return artifacts
 

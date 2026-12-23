@@ -30,11 +30,9 @@ def test_web_narrator_fast_mode_skips_scripts_and_artifacts(tmp_path: Path) -> N
 
 def test_web_narrator_record_mode_exports_vtt_and_webm(tmp_path: Path) -> None:
     """Verify recording mode injects overlays, uses JSON-safe captions, and writes artifacts."""
-    raw_video = tmp_path / "raw.webm"
-    raw_video.write_bytes(b"fake-webm")
-
     page = MagicMock()
-    page.video.path.return_value = str(raw_video)
+    page.is_closed.return_value = False
+    page.video.save_as.side_effect = lambda dst: Path(dst).write_bytes(b"fake-webm")
     element = MagicMock()
     element.bounding_box.return_value = {"x": 0, "y": 0, "width": 50, "height": 20}
     locator = MagicMock(first=element)
