@@ -9,6 +9,7 @@ import re
 import shutil
 from pathlib import Path
 
+from hexaqual.adapters.testing.common import write_vtt
 from hexaqual.adapters.testing.events import TerminalEvent
 
 TERMINAL_HTML_TEMPLATE = """<!DOCTYPE html>
@@ -124,16 +125,6 @@ TERMINAL_HTML_TEMPLATE = """<!DOCTYPE html>
 </body>
 </html>
 """
-
-
-def _atomic_write_text(path: Path | str, content: str, encoding: str = "utf-8") -> Path:
-    """Atomically write text content to a destination file."""
-    p = Path(path)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(f"{p.suffix}.tmp")
-    tmp.write_text(content, encoding=encoding)
-    tmp.replace(p)
-    return p
 
 
 def _strip_ansi(text: str) -> str:
@@ -261,15 +252,7 @@ def _render_in_clean_thread(
 
     shutil.rmtree(temp_dir, ignore_errors=True)
 
-    vtt_lines = ["WEBVTT", ""]
-    for idx, (start_s, end_s, text) in enumerate(vtt_captions, start=1):
-        vtt_lines.append(str(idx))
-        vtt_lines.append(f"{_format_vtt_time(start_s)} --> {_format_vtt_time(end_s)}")
-        vtt_lines.append(text)
-        vtt_lines.append("")
-
-    vtt_path = output_path.with_suffix(".vtt")
-    _atomic_write_text(vtt_path, "\n".join(vtt_lines), encoding="utf-8")
+    vtt_path = write_vtt(vtt_captions, output_path.with_suffix(".vtt"))
 
     return output_path, vtt_path
 
@@ -306,15 +289,6 @@ def render_cli_demo_video(
             height=height,
         )
         return future.result()
-
-
-def _format_vtt_time(seconds: float) -> str:
-    """Format seconds into WebVTT timestamp (HH:MM:SS.mmm)."""
-    hrs = int(seconds // 3600)
-    mins = int((seconds % 3600) // 60)
-    secs = int(seconds % 60)
-    millis = round((seconds - int(seconds)) * 1000)
-    return f"{hrs:02d}:{mins:02d}:{secs:02d}.{millis:03d}"
 
 
 __all__ = [

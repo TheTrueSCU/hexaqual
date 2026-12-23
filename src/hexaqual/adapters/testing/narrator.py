@@ -2,26 +2,24 @@
 
 from __future__ import annotations
 
-import asyncio
-import os
-import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 from typer.testing import CliRunner, Result
 
+from hexaqual.adapters.testing.common import BaseNarrator, run_typer_command
 from hexaqual.adapters.testing.events import TerminalEvent
-from hexaqual.adapters.testing.terminal import _atomic_write_text, render_cli_demo_video
+from hexaqual.adapters.testing.terminal import render_cli_demo_video
 
 
-class CliNarrator:
+class CliNarrator(BaseNarrator):
     """Orchestrates structured narrative CLI execution, step recording, and video rendering.
 
     Notes/Architectural Intent:
         1. In standard CI/unit test mode, runs instantly with zero delay via in-memory CliRunner.
-        2. In demo recording mode (`RECORD_DEMO=1`), captures keystrokes, output tokens, and narrative steps,
-           and directly renders a fixed-window, auto-scrolling .webm video via Playwright.
+        2. In demo recording mode (``RECORD_DEMO=1``), captures keystrokes, output tokens, and
+           narrative steps, and directly renders a fixed-window, auto-scrolling ``.webm`` video
+           via Playwright.
     """
 
     def __init__(
@@ -32,6 +30,7 @@ class CliNarrator:
         width: int = 100,
         height: int = 24,
         bin_name: str | None = None,
+        record_mode: bool | None = None,
     ) -> None:
         """Initialize CLI narrator attached to a Typer or Click application.
 
@@ -42,25 +41,24 @@ class CliNarrator:
             width: Terminal column width.
             height: Terminal row height.
             bin_name: Display binary name for recorded command lines (defaults to app name or 'hexaqual').
+            record_mode: Explicit override for ``RECORD_DEMO`` environment detection.
 
         Notes/Architectural Intent:
-            Configurable bin_name allows narrating commands from across the hexa- family of tools
-            (e.g., hexaflow, hexaqual, hexastack, hq) with accurate terminal prompts in generated demo videos.
+            Configurable ``bin_name`` allows narrating commands from across the hexa- family
+            of tools (e.g., hexaflow, hexaqual, hexastack, hq) with accurate terminal prompts.
         """
+        super().__init__(
+            output_name=output_name,
+            output_dir=output_dir,
+            record_mode=record_mode,
+        )
         self.app = app
-        self.output_name = output_name
-        self.output_dir = output_dir or Path("docs/assets/demos")
         self.width = width
         self.height = height
         app_name = getattr(getattr(app, "info", None), "name", None)
         self.bin_name = bin_name or app_name or "hexaqual"
-        self.record_mode = os.environ.get("RECORD_DEMO") in ("1", "true", "True")
         self.runner = CliRunner()
-        self.start_time: float = time.time()
         self.events: list[TerminalEvent] = []
-        self.captions: list[tuple[float, float, str]] = []
-        self._current_step_start: float | None = None
-        self._current_step_text: str | None = None
         self._segment_count: int = 0
         self.segments: dict[str, dict[str, Path]] = {}
 
@@ -74,13 +72,7 @@ class CliNarrator:
         if not record:
             return
 
-        now = time.time() - self.start_time
-        if self._current_step_start is not None and self._current_step_text is not None:
-            self.captions.append((self._current_step_start, now, self._current_step_text))
-
-        self._current_step_start = now
-        self._current_step_text = title
-
+        now = self.record_caption_step(title)
         if self.record_mode:
             self.events.append(TerminalEvent(event_type="step", payload=title, timestamp=now))
 
@@ -105,40 +97,36 @@ class CliNarrator:
         cmd_str = f"{self.bin_name} {' '.join(args)}"
 
         if self.record_mode and record:
-            now = time.time() - self.start_time
             self.events.append(
                 TerminalEvent(
                     event_type="input",
                     payload=f"$ {cmd_str}\n",
-                    timestamp=now,
+                    timestamp=self.elapsed(),
                 )
             )
 
-        try:
-            asyncio.get_running_loop()
-            is_loop_running = True
-        except RuntimeError:
-            is_loop_running = False
+        res = run_typer_command(self.runner, self.app, args, env=env, input=input)
 
-        if is_loop_running:
-            with ThreadPoolExecutor(max_workers=1) as pool:
-                res = pool.submit(self.runner.invoke, self.app, args, input=input, env=env).result()
-        else:
-            res = self.runner.invoke(self.app, args, input=input, env=env)
-
-        if self.record_mode and record:
-            now = time.time() - self.start_time
-            output_text = res.stdout if res.stdout else ""
-            if output_text:
-                self.events.append(
-                    TerminalEvent(
-                        event_type="output",
-                        payload=output_text,
-                        timestamp=now,
-                    )
+        if self.record_mode and record and res.stdout:
+            self.events.append(
+                TerminalEvent(
+                    event_type="output",
+                    payload=res.stdout,
+                    timestamp=self.elapsed(),
                 )
+            )
 
         return res
+
+    def _collect_segment_artifacts(self) -> dict[str, Path]:
+        """Flatten recorded segment artifact maps with latest segment shortcuts."""
+        all_artifacts: dict[str, Path] = {}
+        for seg_name, arts in self.segments.items():
+            for key, value in arts.items():
+                all_artifacts[f"{seg_name}_{key}"] = value
+        if self.segments:
+            all_artifacts.update(list(self.segments.values())[-1])
+        return all_artifacts
 
     def checkpoint_segment(self, name: str | None = None) -> dict[str, Path]:
         """Flush the current recording segment to video and subtitle artifacts.
@@ -162,19 +150,11 @@ class CliNarrator:
 
         if not self.record_mode:
             self.events = []
-            self.captions = []
-            self.start_time = time.time()
-            self._current_step_start = None
-            self._current_step_text = None
+            self.reset_timeline()
             return {}
 
-        now = time.time() - self.start_time
-        if self._current_step_start is not None and self._current_step_text is not None:
-            self.captions.append((self._current_step_start, now, self._current_step_text))
-
-        out_dir = self.output_dir
-        out_dir.mkdir(parents=True, exist_ok=True)
-        artifacts: dict[str, Path] = {}
+        self.close_current_caption()
+        self.output_dir.mkdir(parents=True, exist_ok=True)
 
         if self.events:
             base_ts = self.events[0].timestamp
@@ -189,22 +169,17 @@ class CliNarrator:
         else:
             segment_events = []
 
-        video_path = out_dir / f"{segment_name}.webm"
+        video_path = self.output_dir / f"{segment_name}.webm"
         video_file, vtt_file = render_cli_demo_video(
             events=segment_events,
             output_path=video_path,
             title=f"{self.bin_name} CLI — {segment_name}",
         )
-        artifacts["webm"] = video_file
-        artifacts["vtt"] = vtt_file
+        artifacts = {"webm": video_file, "vtt": vtt_file}
         self.segments[segment_name] = artifacts
 
         self.events = []
-        self.captions = []
-        self.start_time = time.time()
-        self._current_step_start = None
-        self._current_step_text = None
-
+        self.reset_timeline()
         return artifacts
 
     def finish(self) -> dict[str, Path]:
@@ -219,64 +194,19 @@ class CliNarrator:
         if self.events:
             if self._segment_count > 0:
                 self.checkpoint_segment("final")
-                all_artifacts: dict[str, Path] = {}
-                for seg_name, arts in self.segments.items():
-                    for k, v in arts.items():
-                        all_artifacts[f"{seg_name}_{k}"] = v
-                if self.segments:
-                    latest_seg = list(self.segments.values())[-1]
-                    all_artifacts.update(latest_seg)
-                return all_artifacts
+                return self._collect_segment_artifacts()
 
-            now = time.time() - self.start_time
-            if self._current_step_start is not None and self._current_step_text is not None:
-                self.captions.append((self._current_step_start, now, self._current_step_text))
-
-            out_dir = self.output_dir
-            out_dir.mkdir(parents=True, exist_ok=True)
             base_name = self.output_name or "cli-demo"
-            artifacts: dict[str, Path] = {}
-
-            vtt_lines = ["WEBVTT", ""]
-            for idx, (start_s, end_s, text) in enumerate(self.captions, start=1):
-                vtt_lines.append(str(idx))
-                vtt_lines.append(
-                    f"{self._format_vtt_time(start_s)} --> {self._format_vtt_time(end_s)}"
-                )
-                vtt_lines.append(text)
-                vtt_lines.append("")
-
-            vtt_path = out_dir / f"{base_name}.vtt"
-            _atomic_write_text(vtt_path, "\n".join(vtt_lines), encoding="utf-8")
-            artifacts["vtt"] = vtt_path
-
-            video_path = out_dir / f"{base_name}.webm"
+            vtt_path = self.flush_captions(default_name=base_name)
+            video_path = self.output_dir / f"{base_name}.webm"
             render_cli_demo_video(
                 events=self.events,
                 output_path=video_path,
                 title=f"{self.bin_name} CLI — {base_name}",
             )
-            artifacts["webm"] = video_path
+            return {"vtt": vtt_path, "webm": video_path}
 
-            return artifacts
-
-        all_artifacts: dict[str, Path] = {}
-        for seg_name, arts in self.segments.items():
-            for k, v in arts.items():
-                all_artifacts[f"{seg_name}_{k}"] = v
-        if self.segments:
-            latest_seg = list(self.segments.values())[-1]
-            all_artifacts.update(latest_seg)
-        return all_artifacts
-
-    @staticmethod
-    def _format_vtt_time(seconds: float) -> str:
-        """Format seconds float into standard WebVTT timestamp (HH:MM:SS.mmm)."""
-        hrs = int(seconds // 3600)
-        mins = int((seconds % 3600) // 60)
-        secs = int(seconds % 60)
-        millis = round((seconds - int(seconds)) * 1000)
-        return f"{hrs:02d}:{mins:02d}:{secs:02d}.{millis:03d}"
+        return self._collect_segment_artifacts()
 
 
 __all__ = [

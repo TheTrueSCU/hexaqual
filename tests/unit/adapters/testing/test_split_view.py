@@ -167,3 +167,58 @@ async def test_split_view_narrator_running_loop_and_no_video(tmp_path: Path) -> 
     artifacts = narrator.finish()
     assert set(artifacts.keys()) == {"vtt"}
     assert artifacts["vtt"].is_file()
+
+
+def test_split_view_narrator_click_delegates_and_requires_page() -> None:
+    """Verify click() requires an attached page and delegates to smart_click when present."""
+    from unittest.mock import MagicMock
+
+    app = _make_sample_app()
+    headless = SplitViewNarrator(app, "http://127.0.0.1:8080/ui", record_mode=False)
+    with pytest.raises(RuntimeError, match="attached Playwright page"):
+        headless.click(MagicMock())
+
+    page = _FakePage()
+    locator = MagicMock()
+    locator.first = locator
+    narrator = SplitViewNarrator(app, "http://127.0.0.1:8080/ui", page=page, record_mode=False)
+    narrator.open()
+    narrator.click(locator, caption="Click refresh")
+    locator.click.assert_called_once()
+    assert any("window.__hqSetCaption" in s for s, _ in page.eval_calls)
+
+
+def test_split_view_narrator_selector_strings_and_fill(tmp_path: Path) -> None:
+    """Verify locator(), click(), and fill() accept selector strings scoped to ui_frame."""
+    from unittest.mock import MagicMock
+
+    app = _make_sample_app()
+    headless = SplitViewNarrator(app, "http://127.0.0.1:8080/ui", record_mode=False)
+    with pytest.raises(RuntimeError, match="attached Playwright page"):
+        headless.fill("#name-input", "x")
+
+    page = MagicMock()
+    target = MagicMock()
+    target.first = target
+    target.bounding_box.return_value = {"x": 0, "y": 0, "width": 40, "height": 20}
+    page.frame_locator.return_value.locator.return_value = target
+
+    # Fast mode
+    fast = SplitViewNarrator(app, "http://127.0.0.1:8080/ui", page=page, record_mode=False)
+    assert fast.locator("#item-count") is target
+    fast.fill("#name-input", "alpha")
+    fast.click("#refresh-btn")
+    target.fill.assert_called_once_with("alpha")
+    target.click.assert_called_once()
+
+    # Recording mode
+    rec = SplitViewNarrator(
+        app,
+        "http://127.0.0.1:8080/ui",
+        page=page,
+        output_dir=tmp_path,
+        record_mode=True,
+    )
+    rec.open()
+    rec.fill("#name-input", "ab", caption="Type item name")
+    assert page.keyboard.type.call_count == 2

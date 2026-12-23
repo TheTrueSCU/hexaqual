@@ -17,6 +17,7 @@ Whenever adding, updating, or refactoring framework features, public APIs, adapt
 - **Guides & References**: Update corresponding documentation pages under `docs/` (e.g. `docs/packages/`, `docs/features/`, `docs/architecture.md`) with accurate usage patterns.
 - **Canonical Ecosystem Map (`docs/ecosystem.md`)**: `TheTrueSCU/hexaqual/docs/ecosystem.md` is the canonical, version-free source of truth for the Hexa family diagram and contracts. Whenever adding, removing, or rewiring packages in any `hexa-*` repository (e.g. `hexaqueue-executors`), update `hexaqual/docs/ecosystem.md` first and mirror it identically across sibling repos.
 - **Cross-Component Architecture**: When introducing cross-package or multi-service relationships, document the rationale, failure modes, and layer boundaries.
+- **Narrated Demos (Tests First, Demos Second)**: Every recorded demo must live in an executable `@pytest.mark.demo` test that asserts real behavior (exit codes, state, DOM updates) on every CI run — use `record=False` for off-camera edge-case checks — and re-record affected `.webm`/`.vtt` artifacts with `RECORD_DEMO=1` whenever the underlying behavior or UI changes so docs never drift from reality.
 
 ### 3. Diagram & Topology Accuracy
 - **Mermaid Diagrams**: Update all embedded sequence, flowchart, and architecture diagrams in docs and READMEs to reflect modified components or message flows.
