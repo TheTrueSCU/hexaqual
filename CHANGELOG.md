@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v0.17.0 (2026-12-22)
+
+### Features
+* **Consolidated Narrator SDK (`hexaqual.adapters.testing`, `#111`)**:
+  - Unified `CliNarrator`, `WebNarrator`, and `SplitViewNarrator` under `hexaqual.adapters.testing`, inheriting from a shared `BaseNarrator` monotonic timeline (`time.monotonic()`).
+  - Added `hexaqual.adapters.testing.common` (`BaseNarrator`, `is_record_demo`, `atomic_write_text`, `format_vtt_time`, `write_vtt`, `run_typer_command`, `save_page_video`).
+  - Added `hexaqual.adapters.testing.cursor` (`VIRTUAL_CURSOR_SCRIPT`, `CAPTION_BANNER_SCRIPT`, `resolve_locator`, `smart_click`) with no top-level `playwright` import.
+  - Added `hexaqual.adapters.testing.web` (`WebNarrator`) with JSON-safe banner updates and uniform `finish() -> dict[str, Path]`.
+  - Added selector-string support (`"#greet-btn"`, `"#refresh-btn"`) and `locator()` on both `WebNarrator` and `SplitViewNarrator` (plus `fill()` on `SplitViewNarrator`).
+  - Added runnable `@pytest.mark.demo` examples (`tests/e2e/test_narrator_examples.py`), recorded `.webm`/`.vtt` artifacts, and live `pymdownx.snippets` embeds in `docs/demos.md`.
+
+### Fixes & Governance
+* Fixed 0-byte `.webm` recordings in `WebNarrator`/`SplitViewNarrator` via `save_page_video()` closing open pages before `video.save_as(...)`.
+* Fixed duplicate `.vtt` cues in `WebNarrator.goto()` via `_render_banner()`.
+* Added `if TYPE_CHECKING:` declarations for PEP 562 lazy exports in `hexaqual.adapters.testing.__init__` so CodeQL `py/undefined-export` stays clean with zero runtime import overhead.
+* Codified the tests-first narrated demo freshness invariant in `hexaqual-documentation.md`.
+
 ## v0.16.0 (2026-12-22)
 
 ### Features
