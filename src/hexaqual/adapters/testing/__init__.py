@@ -7,7 +7,34 @@ Notes/Architectural Intent:
 """
 
 import importlib
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from hexaqual.adapters.testing.common import (
+        DEFAULT_OUTPUT_DIR,
+        BaseNarrator,
+        atomic_write_text,
+        format_vtt_time,
+        is_record_demo,
+        run_typer_command,
+        save_page_video,
+        write_vtt,
+    )
+    from hexaqual.adapters.testing.cursor import (
+        CAPTION_BANNER_SCRIPT,
+        VIRTUAL_CURSOR_SCRIPT,
+        resolve_locator,
+        smart_click,
+    )
+    from hexaqual.adapters.testing.events import TerminalEvent
+    from hexaqual.adapters.testing.narrator import CliNarrator
+    from hexaqual.adapters.testing.split_view import (
+        SplitOrientation,
+        SplitViewNarrator,
+        build_split_view_html,
+    )
+    from hexaqual.adapters.testing.terminal import render_cli_demo_video
+    from hexaqual.adapters.testing.web import WebNarrator
 
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "atomic_write_text": ("hexaqual.adapters.testing.common", "atomic_write_text"),
