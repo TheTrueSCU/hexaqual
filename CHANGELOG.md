@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## v0.16.0 (2026-12-22)
+
+### Features
+* **Synchronized Split-View Demo Narrator (`hexaqual.adapters.testing.SplitViewNarrator`, `#106`, `#109`)**:
+  - Added `SplitViewNarrator`, `SplitOrientation`, and `build_split_view_html()` pairing a live target web UI `<iframe>` (`#hq-ui-frame`, `ui_frame` `FrameLocator`) with a live JS terminal pane and shared caption bar on a single `time.monotonic()` timeline.
+  - Supports zero-delay CI mode (`RECORD_DEMO != 1`), `side-by-side`/`stacked` layouts, configurable `split_ratio` and `bin_name`, and synchronized `.vtt`/`.webm` export.
+
+### Performance
+* **Boolean Mutation Operator Sharding (`#107`, `#108`)**:
+  - Lowered `DEFAULT_OPERATOR_SHARD_WEIGHT` (`250 -> 150`) and upweighted `boolean` AST nodes (`ast.Not`, `ast.BoolOp`, `ast.Constant(bool)`) in `mutation_slicing.py`.
+  - Added `split_heavy_operator_group()` wired into `_MutationJobMixin._expand_group_shards()` to split oversized multi-file `boolean` shards across individual files, preventing 40-minute worker timeouts.
+
+### Fixes & Docs
+* **Lazy `pytest11` Testing Exports (`#109`)**:
+  - Converted `hexaqual.adapters.testing.__init__` to PEP 562 lazy `__getattr__` (with top-level `import importlib`) so `pytest11` loading never eagerly imports `split_view`, `narrator`, or `terminal` before `pytest-cov` starts tracing.
+  - Documented the `pytest11` lazy `__init__.py` guardrail in `hexaqual-lazy-imports.md`.
+* Dependency updates (`#104`, `#105`).
+
 ## v0.15.2 (2026-12-19)
 
 ### Features
