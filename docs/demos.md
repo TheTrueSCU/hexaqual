@@ -50,7 +50,7 @@ Validate package distribution versions against PyPI, build wheel and sdist archi
 
 ## Narrator SDK Examples
 
-Minimal, runnable reference demos showcasing all three narrators in `hexaqual.adapters.testing`. Run them anytime without delay in CI, or pass `RECORD_DEMO=1` to regenerate the videos and WebVTT captions below:
+Minimal, runnable reference tests showcasing all three narrators in `hexaqual.adapters.testing`. Each test asserts real CLI exit codes, store state, and DOM updates in CI with zero delay (using `record=False` for off-camera edge-case checks), and records `.webm` + `.vtt` artifacts when `RECORD_DEMO=1`:
 
 ```bash
 RECORD_DEMO=1 uv run pytest tests/e2e/test_narrator_examples.py -m demo

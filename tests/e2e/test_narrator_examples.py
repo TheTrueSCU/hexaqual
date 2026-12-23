@@ -265,12 +265,12 @@ def test_example_cli_narrator_hello_world(tmp_path: Path) -> None:
     narrator.step("Run the default Hello World greeting")
     res_default = narrator.run_command([])
     assert res_default.exit_code == 0
-    assert "Hello, World!" in res_default.stdout
+    assert res_default.stdout.strip() == "Hello, World!"
 
     narrator.step("Pass a custom --name option")
     res_custom = narrator.run_command(["--name", "Hexaqual"])
     assert res_custom.exit_code == 0
-    assert "Hello, Hexaqual!" in res_custom.stdout
+    assert res_custom.stdout.strip() == "Hello, Hexaqual!"
 
     artifacts = narrator.finish()
     if record_mode:
@@ -309,7 +309,12 @@ def test_example_web_narrator_hello_world(tmp_path: Path) -> None:
             record_mode=record_mode,
         )
         narrator.goto(url, caption="Open the Hello World web app")
+        assert narrator.locator("h1").text_content() == "Hello World Web App"
+        assert narrator.locator("#greeting").text_content() == ""
+
         narrator.fill("#name-input", "Hexaqual", caption="Type a name")
+        assert narrator.locator("#name-input").input_value() == "Hexaqual"
+
         narrator.click("#greet-btn", caption="Click Greet to update the page")
         greeting_text = narrator.locator("#greeting").text_content()
         assert greeting_text == "Hello, Hexaqual!"
@@ -318,6 +323,9 @@ def test_example_web_narrator_hello_world(tmp_path: Path) -> None:
         artifacts = narrator.finish()
         if record_mode:
             assert artifacts["vtt"].is_file()
+            assert artifacts["webm"].stat().st_size > 0
+        else:
+            assert artifacts == {}
 
 
 @pytest.mark.demo
@@ -364,24 +372,53 @@ def test_example_split_view_narrator_crud(tmp_path: Path) -> None:
         narrator.open()
 
         narrator.step("Start with an empty store")
-        assert "(empty)" in narrator.run_command(["list"]).stdout
+        list_empty = narrator.run_command(["list"])
+        assert list_empty.exit_code == 0
+        assert list_empty.stdout.strip() == "(empty)"
+        assert narrator.locator("#item-count").text_content() == "0 item(s)"
+        assert "No items yet." in (narrator.locator("tbody").text_content() or "")
         narrator.sync(0.6)
 
         narrator.step("Create two items from the CLI")
-        assert "Added 1: alpha" in narrator.run_command(["add", "1", "alpha"]).stdout
-        assert "Added 2: beta" in narrator.run_command(["add", "2", "beta"]).stdout
+        add_alpha = narrator.run_command(["add", "1", "alpha"])
+        add_beta = narrator.run_command(["add", "2", "beta"])
+        assert add_alpha.exit_code == 0
+        assert add_alpha.stdout.strip() == "Added 1: alpha"
+        assert add_beta.exit_code == 0
+        assert add_beta.stdout.strip() == "Added 2: beta"
+        assert store == [{"id": "1", "name": "alpha"}, {"id": "2", "name": "beta"}]
         narrator.sync(0.8)
+
         narrator.click("#refresh-btn", caption="Refresh dashboard")
         assert narrator.locator("#item-count").text_content() == "2 item(s)"
+        rows_after_add = narrator.locator("tbody").text_content() or ""
+        assert "alpha" in rows_after_add
+        assert "beta" in rows_after_add
         narrator.sync(0.8)
 
         narrator.step("Delete an item via the CLI and verify live UI sync")
-        assert "Deleted 1" in narrator.run_command(["delete", "1"]).stdout
+        del_alpha = narrator.run_command(["delete", "1"])
+        assert del_alpha.exit_code == 0
+        assert del_alpha.stdout.strip() == "Deleted 1"
+        assert [item["id"] for item in store] == ["2"]
         narrator.sync(0.8)
+
         narrator.click("#refresh-btn", caption="Confirm item removed")
         assert narrator.locator("#item-count").text_content() == "1 item(s)"
+        rows_after_delete = narrator.locator("tbody").text_content() or ""
+        assert "alpha" not in rows_after_delete
+        assert "beta" in rows_after_delete
+
+        # Unrecorded edge-case assertions verify CLI state without cluttering the demo
+        missing_res = narrator.run_command(["delete", "999"], record=False)
+        assert missing_res.exit_code == 0
+        assert missing_res.stdout.strip() == "Not found: 999"
+        assert [item["id"] for item in store] == ["2"]
         narrator.sync(1.0)
 
         artifacts = narrator.finish()
         if record_mode:
             assert artifacts["vtt"].is_file()
+            assert artifacts["webm"].stat().st_size > 0
+        else:
+            assert artifacts == {}
