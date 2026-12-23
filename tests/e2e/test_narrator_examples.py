@@ -262,6 +262,7 @@ def test_example_cli_narrator_hello_world(tmp_path: Path) -> None:
         bin_name="hello",
     )
 
+    # --8<-- [start:cli-example]
     narrator.step("Run the default Hello World greeting")
     res_default = narrator.run_command([])
     assert res_default.exit_code == 0
@@ -273,6 +274,7 @@ def test_example_cli_narrator_hello_world(tmp_path: Path) -> None:
     assert res_custom.stdout.strip() == "Hello, Hexaqual!"
 
     artifacts = narrator.finish()
+    # --8<-- [end:cli-example]
     if record_mode:
         assert artifacts["vtt"].is_file()
         assert artifacts["webm"].is_file()
@@ -308,6 +310,7 @@ def test_example_web_narrator_hello_world(tmp_path: Path) -> None:
             output_dir=out_dir,
             record_mode=record_mode,
         )
+        # --8<-- [start:web-example]
         narrator.goto(url, caption="Open the Hello World web app")
         assert narrator.locator("h1").text_content() == "Hello World Web App"
         assert narrator.locator("#greeting").text_content() == ""
@@ -321,6 +324,7 @@ def test_example_web_narrator_hello_world(tmp_path: Path) -> None:
         narrator.sync(0.8)
 
         artifacts = narrator.finish()
+        # --8<-- [end:web-example]
         if record_mode:
             assert artifacts["vtt"].is_file()
             assert artifacts["webm"].stat().st_size > 0
@@ -371,6 +375,7 @@ def test_example_split_view_narrator_crud(tmp_path: Path) -> None:
         )
         narrator.open()
 
+        # --8<-- [start:split-example]
         narrator.step("Start with an empty store")
         list_empty = narrator.run_command(["list"])
         assert list_empty.exit_code == 0
@@ -417,6 +422,7 @@ def test_example_split_view_narrator_crud(tmp_path: Path) -> None:
         narrator.sync(1.0)
 
         artifacts = narrator.finish()
+        # --8<-- [end:split-example]
         if record_mode:
             assert artifacts["vtt"].is_file()
             assert artifacts["webm"].stat().st_size > 0

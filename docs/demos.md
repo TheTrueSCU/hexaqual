@@ -50,7 +50,9 @@ Validate package distribution versions against PyPI, build wheel and sdist archi
 
 ## Narrator SDK Examples
 
-Minimal, runnable reference tests showcasing all three narrators in `hexaqual.adapters.testing`. Each test asserts real CLI exit codes, store state, and DOM updates in CI with zero delay (using `record=False` for off-camera edge-case checks), and records `.webm` + `.vtt` artifacts when `RECORD_DEMO=1`:
+> **Tests First, Demos Second**: Every demo in `hexaqual` is an executable `@pytest.mark.demo` test, not a hand-recorded screencast. In normal CI runs, `CliNarrator`, `WebNarrator`, and `SplitViewNarrator` execute with zero delay and verify real CLI exit codes, store state, and DOM updates (with `record=False` for off-camera edge-case assertions). When `RECORD_DEMO=1` is set, the exact same passing test emits `.webm` video and `.vtt` subtitles.
+>
+> **Zero Snippet Drift**: The code blocks below are embedded directly from `tests/e2e/test_narrator_examples.py` at build time via `pymdownx.snippets` (never copy-pasted), so the documented usage always matches the tested code.
 
 ```bash
 RECORD_DEMO=1 uv run pytest tests/e2e/test_narrator_examples.py -m demo
@@ -66,13 +68,7 @@ Records a Typer CLI invocation into a themed terminal window with synchronized `
 </video>
 
 ```python
-from hexaqual.adapters.testing import CliNarrator
-
-narrator = CliNarrator(app, output_name="example-cli-hello", bin_name="hello")
-narrator.step("Run the default Hello World greeting")
-res = narrator.run_command([])
-assert "Hello, World!" in res.stdout
-narrator.finish()
+--8<-- "tests/e2e/test_narrator_examples.py:cli-example"
 ```
 
 ### 6. Captioned Hello World Webpage (`WebNarrator`)
@@ -85,13 +81,7 @@ Injects a virtual cursor and live subtitle banner, interpolates smooth mouse mot
 </video>
 
 ```python
-from hexaqual.adapters.testing import WebNarrator
-
-narrator = WebNarrator(page, output_name="example-web-hello")
-narrator.goto(url, caption="Open the Hello World web app")
-narrator.fill("#name-input", "Hexaqual", caption="Type a name")
-narrator.click("#greet-btn", caption="Click Greet to update the page")
-narrator.finish()
+--8<-- "tests/e2e/test_narrator_examples.py:web-example"
 ```
 
 ### 7. CRUD CLI + Live Dashboard (`SplitViewNarrator`)
@@ -104,12 +94,5 @@ Pairs a live browser UI `<iframe>` with a mirrored CLI terminal pane on a single
 </video>
 
 ```python
-from hexaqual.adapters.testing import SplitViewNarrator
-
-narrator = SplitViewNarrator(cli_app, url, page=page, output_name="example-split-crud", bin_name="items")
-narrator.open()
-narrator.step("Create two items from the CLI")
-narrator.run_command(["add", "1", "alpha"])
-narrator.click("#refresh-btn", caption="Refresh dashboard")
-narrator.finish()
+--8<-- "tests/e2e/test_narrator_examples.py:split-example"
 ```
