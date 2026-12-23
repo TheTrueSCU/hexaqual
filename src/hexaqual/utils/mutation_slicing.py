@@ -21,7 +21,7 @@ DEFAULT_MAX_CLUSTER_SLICES = 16
 DEFAULT_MAX_OPERATOR_SHARDS = 4
 DEFAULT_MAX_SLICE_WEIGHT = 450
 DEFAULT_NUM_SLICES = 12
-DEFAULT_OPERATOR_SHARD_WEIGHT = 250
+DEFAULT_OPERATOR_SHARD_WEIGHT = 150
 GREMLIN_OPERATORS: tuple[str, ...] = (
     "comparison",
     "arithmetic",
@@ -123,14 +123,14 @@ def _accumulate_node_operator_weights(
         weights["arithmetic"] += 2
     elif isinstance(node, ast.UnaryOp):
         if isinstance(node.op, ast.Not):
-            weights["boolean"] += 1
+            weights["boolean"] += 2
         elif isinstance(node.op, (ast.UAdd, ast.USub)):
             weights["arithmetic"] += 1
     elif isinstance(node, ast.BoolOp):
-        weights["boolean"] += 2 * max(1, len(node.values) - 1)
+        weights["boolean"] += 3 * max(1, len(node.values) - 1)
     elif isinstance(node, ast.Constant):
         if isinstance(node.value, bool):
-            weights["boolean"] += 1
+            weights["boolean"] += 2
         elif isinstance(node.value, (int, float)):
             weights["boundary"] += 1
     elif isinstance(node, ast.Return) and node.value is not None:
@@ -196,6 +196,53 @@ def partition_operators_lpt(
     packed = _pack_into_buckets(ordered, shard_count)
     packed.sort(key=lambda item: (-item[0], item[1][0]))
     return [ops for _w, ops in packed]
+
+
+def split_heavy_operator_group(
+    package_dir: Path,
+    group: list[str],
+    operators: Sequence[str] | None,
+    *,
+    max_op_weight: int = DEFAULT_OPERATOR_SHARD_WEIGHT,
+) -> list[list[str]]:
+    """Split a multi-file group when a heavy ``boolean`` operator shard exceeds cap.
+
+    Args:
+        package_dir: Package root directory containing the relative target paths.
+        group: Relative source file paths currently packed in a slice.
+        operators: Operator subset assigned to this shard (or ``None`` for all).
+        max_op_weight: Per-shard operator weight threshold triggering file splitting.
+
+    Returns:
+        List of target file sub-groups (single-element ``[group]`` when no split
+        is needed).
+
+    Notes/Architectural Intent:
+        ``boolean`` mutants fan out sharply across multi-file batches and are the
+        dominant cause of worker timeouts. Splitting only oversized ``boolean``
+        shards keeps slice counts compact for lightweight operators while isolating
+        dense files into dedicated jobs.
+    """
+    if len(group) <= 1 or not operators:
+        return [group]
+    op_set = {op.strip() for op in operators if op.strip()}
+    if "boolean" not in op_set:
+        return [group]
+    weighted: list[tuple[int, str]] = []
+    for rel in group:
+        op_weights = estimate_file_operator_weights(package_dir / rel)
+        w = sum(op_weights.get(op, 0) for op in op_set)
+        weighted.append((max(1, w), rel))
+    if sum(w for w, _ in weighted) <= max_op_weight:
+        return [group]
+    # Split heavy boolean batches across individual files (or smaller LPT buckets)
+    sub_slices = partition_targets_lpt(
+        weighted,
+        min_slices=len(group) if len(op_set) == 1 else 2,
+        max_slices=len(group),
+        max_slice_weight=max(1, max_op_weight // 2),
+    )
+    return [paths for _w, paths in sub_slices]
 
 
 def _pack_into_buckets(
@@ -590,4 +637,5 @@ __all__ = [
     "partition_operators_lpt",
     "partition_targets_lpt",
     "plan_mutation_matrix",
+    "split_heavy_operator_group",
 ]
