@@ -89,8 +89,8 @@ from hexaqual.adapters.testing import WebNarrator
 
 narrator = WebNarrator(page, output_name="example-web-hello")
 narrator.goto(url, caption="Open the Hello World web app")
-narrator.fill(page.locator("#name-input"), "Hexaqual", caption="Type a name")
-narrator.click(page.locator("#greet-btn"), caption="Click Greet to update the page")
+narrator.fill("#name-input", "Hexaqual", caption="Type a name")
+narrator.click("#greet-btn", caption="Click Greet to update the page")
 narrator.finish()
 ```
 
@@ -110,6 +110,6 @@ narrator = SplitViewNarrator(cli_app, url, page=page, output_name="example-split
 narrator.open()
 narrator.step("Create two items from the CLI")
 narrator.run_command(["add", "1", "alpha"])
-narrator.click(narrator.ui_frame.locator("#refresh-btn"), caption="Refresh dashboard")
+narrator.click("#refresh-btn", caption="Refresh dashboard")
 narrator.finish()
 ```

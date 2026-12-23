@@ -115,6 +115,19 @@ CAPTION_BANNER_SCRIPT = """
 """
 
 
+def resolve_locator(scope: Any, target: Any) -> Any:
+    """Resolve a selector string against a Playwright scope or return an existing locator.
+
+    Args:
+        scope: Playwright ``Page`` or ``FrameLocator`` providing ``.locator(selector)``.
+        target: CSS/Playwright selector string or pre-built ``Locator`` object.
+
+    Returns:
+        Resolved Playwright ``Locator`` (or original ``target`` when non-string).
+    """
+    return scope.locator(target) if isinstance(target, str) else target
+
+
 def smart_click(
     page: Any,
     locator: Any,
@@ -162,6 +175,7 @@ def smart_click(
 
 __all__ = [
     "CAPTION_BANNER_SCRIPT",
+    "resolve_locator",
     "smart_click",
     "VIRTUAL_CURSOR_SCRIPT",
 ]

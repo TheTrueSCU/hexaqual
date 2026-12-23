@@ -16,7 +16,7 @@ from typing import Any, Literal
 from typer.testing import CliRunner, Result
 
 from hexaqual.adapters.testing.common import BaseNarrator, run_typer_command, save_page_video
-from hexaqual.adapters.testing.cursor import smart_click
+from hexaqual.adapters.testing.cursor import resolve_locator, smart_click
 from hexaqual.adapters.testing.events import TerminalEvent
 
 SplitOrientation = Literal["side-by-side", "stacked"]
@@ -280,11 +280,25 @@ class SplitViewNarrator(BaseNarrator):
                     ["step", f"# {title}"],
                 )
 
-    def click(self, locator: Any, caption: str | None = None, steps: int = 35) -> None:
-        """Click an element in the split-view page with smooth cursor motion when recording.
+    def locator(self, selector: str) -> Any:
+        """Return a Playwright ``Locator`` scoped to the embedded UI iframe.
 
         Args:
-            locator: Playwright ``Locator`` (for example, from ``self.ui_frame``).
+            selector: CSS or Playwright selector string.
+
+        Returns:
+            Playwright ``Locator`` targeting ``selector`` inside ``self.ui_frame``.
+
+        Raises:
+            RuntimeError: If no Playwright ``page`` was attached to this narrator.
+        """
+        return self.ui_frame.locator(selector)
+
+    def click(self, locator: Any, caption: str | None = None, steps: int = 35) -> None:
+        """Click an element or selector inside the split-view UI iframe.
+
+        Args:
+            locator: Selector string or Playwright ``Locator`` inside ``self.ui_frame``.
             caption: Optional subtitle displayed before clicking.
             steps: Mouse interpolation steps used in recording mode.
 
@@ -296,7 +310,37 @@ class SplitViewNarrator(BaseNarrator):
             raise RuntimeError(msg)
         if caption:
             self.step(caption)
-        smart_click(self.page, locator, steps=steps, record_mode=self.record_mode)
+        target = resolve_locator(self.ui_frame, locator)
+        smart_click(self.page, target, steps=steps, record_mode=self.record_mode)
+
+    def fill(self, locator: Any, value: str, caption: str | None = None) -> None:
+        """Populate an input field or selector inside the embedded UI iframe.
+
+        Args:
+            locator: Selector string or Playwright input ``Locator`` inside ``self.ui_frame``.
+            value: Text payload to type into the field.
+            caption: Optional subtitle displayed before typing.
+
+        Raises:
+            RuntimeError: If no Playwright ``page`` was attached to this narrator.
+        """
+        if self.page is None:
+            msg = "SplitViewNarrator.fill requires an attached Playwright page."
+            raise RuntimeError(msg)
+        if caption:
+            self.step(caption)
+
+        target = resolve_locator(self.ui_frame, locator)
+        element = target.first if hasattr(target, "first") else target
+        if not self.record_mode:
+            element.fill(value)
+            return
+
+        self.click(element)
+        element.fill("")
+        for char in value:
+            self.page.keyboard.type(char, delay=60)
+        self.page.wait_for_timeout(400)
 
     def run_command(
         self,

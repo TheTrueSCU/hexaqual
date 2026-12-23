@@ -309,9 +309,9 @@ def test_example_web_narrator_hello_world(tmp_path: Path) -> None:
             record_mode=record_mode,
         )
         narrator.goto(url, caption="Open the Hello World web app")
-        narrator.fill(page.locator("#name-input"), "Hexaqual", caption="Type a name")
-        narrator.click(page.locator("#greet-btn"), caption="Click Greet to update the page")
-        greeting_text = page.locator("#greeting").text_content()
+        narrator.fill("#name-input", "Hexaqual", caption="Type a name")
+        narrator.click("#greet-btn", caption="Click Greet to update the page")
+        greeting_text = narrator.locator("#greeting").text_content()
         assert greeting_text == "Hello, Hexaqual!"
         narrator.sync(0.8)
 
@@ -371,15 +371,15 @@ def test_example_split_view_narrator_crud(tmp_path: Path) -> None:
         assert "Added 1: alpha" in narrator.run_command(["add", "1", "alpha"]).stdout
         assert "Added 2: beta" in narrator.run_command(["add", "2", "beta"]).stdout
         narrator.sync(0.8)
-        narrator.click(narrator.ui_frame.locator("#refresh-btn"), caption="Refresh dashboard")
-        assert narrator.ui_frame.locator("#item-count").text_content() == "2 item(s)"
+        narrator.click("#refresh-btn", caption="Refresh dashboard")
+        assert narrator.locator("#item-count").text_content() == "2 item(s)"
         narrator.sync(0.8)
 
         narrator.step("Delete an item via the CLI and verify live UI sync")
         assert "Deleted 1" in narrator.run_command(["delete", "1"]).stdout
         narrator.sync(0.8)
-        narrator.click(narrator.ui_frame.locator("#refresh-btn"), caption="Confirm item removed")
-        assert narrator.ui_frame.locator("#item-count").text_content() == "1 item(s)"
+        narrator.click("#refresh-btn", caption="Confirm item removed")
+        assert narrator.locator("#item-count").text_content() == "1 item(s)"
         narrator.sync(1.0)
 
         artifacts = narrator.finish()

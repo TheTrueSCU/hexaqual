@@ -10,6 +10,7 @@ from hexaqual.adapters.testing.common import BaseNarrator, save_page_video
 from hexaqual.adapters.testing.cursor import (
     CAPTION_BANNER_SCRIPT,
     VIRTUAL_CURSOR_SCRIPT,
+    resolve_locator,
     smart_click,
 )
 
@@ -99,30 +100,43 @@ class WebNarrator(BaseNarrator):
             }})();"""
         )
 
-    def click(self, locator: Any, caption: str | None = None, steps: int = 35) -> None:
-        """Click a target element with smooth cursor interpolation when recording.
+    def locator(self, selector: str) -> Any:
+        """Return a Playwright ``Locator`` scoped to the attached page.
 
         Args:
-            locator: Playwright ``Locator`` or element target.
+            selector: CSS or Playwright selector string.
+
+        Returns:
+            Playwright ``Locator`` targeting ``selector`` on ``self.page``.
+        """
+        return self.page.locator(selector)
+
+    def click(self, locator: Any, caption: str | None = None, steps: int = 35) -> None:
+        """Click a target element or selector with smooth cursor interpolation when recording.
+
+        Args:
+            locator: Selector string, Playwright ``Locator``, or element target.
             caption: Optional narration text for this click.
             steps: Mouse interpolation steps used in recording mode.
         """
         if caption:
             self.step(caption)
-        smart_click(self.page, locator, steps=steps, record_mode=self.record_mode)
+        target = resolve_locator(self.page, locator)
+        smart_click(self.page, target, steps=steps, record_mode=self.record_mode)
 
     def fill(self, locator: Any, value: str, caption: str | None = None) -> None:
-        """Populate an input field with human-like typing cadence in recording mode.
+        """Populate an input field or selector with human-like typing cadence in recording mode.
 
         Args:
-            locator: Playwright input locator.
+            locator: Selector string or Playwright input locator.
             value: Text payload to type into the field.
             caption: Optional narration text for this action.
         """
         if caption:
             self.step(caption)
 
-        element = locator.first if hasattr(locator, "first") else locator
+        target = resolve_locator(self.page, locator)
+        element = target.first if hasattr(target, "first") else target
 
         if not self.record_mode:
             element.fill(value)

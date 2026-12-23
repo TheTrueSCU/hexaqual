@@ -71,3 +71,20 @@ def test_web_narrator_record_mode_without_video(tmp_path: Path) -> None:
 
     assert set(artifacts.keys()) == {"vtt"}
     assert artifacts["vtt"].exists()
+
+
+def test_web_narrator_selector_strings_and_locator() -> None:
+    """Verify WebNarrator resolves selector strings against the attached page."""
+    page = MagicMock()
+    target = MagicMock()
+    target.first = target
+    page.locator.return_value = target
+
+    narrator = WebNarrator(page, output_name="selectors", record_mode=False)
+    assert narrator.locator("#greet-btn") is target
+
+    narrator.fill("#name-input", "Alice")
+    narrator.click("#greet-btn")
+    target.fill.assert_called_once_with("Alice")
+    target.click.assert_called_once()
+    assert page.locator.call_count == 3

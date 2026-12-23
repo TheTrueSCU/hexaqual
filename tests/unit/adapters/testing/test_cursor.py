@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 from hexaqual.adapters.testing.cursor import (
     CAPTION_BANNER_SCRIPT,
     VIRTUAL_CURSOR_SCRIPT,
+    resolve_locator,
     smart_click,
 )
 
@@ -52,3 +53,13 @@ def test_smart_click_record_mode_falls_back_when_no_bounding_box() -> None:
     smart_click(page, element, record_mode=True)
     element.click.assert_called_once()
     page.mouse.move.assert_not_called()
+
+
+def test_resolve_locator_supports_strings_and_locators() -> None:
+    """Verify resolve_locator delegates string selectors and passes locators through."""
+    scope = MagicMock()
+    existing = MagicMock()
+
+    assert resolve_locator(scope, "#submit") is scope.locator.return_value
+    scope.locator.assert_called_once_with("#submit")
+    assert resolve_locator(scope, existing) is existing
