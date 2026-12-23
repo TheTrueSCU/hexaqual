@@ -48,6 +48,65 @@ class _FakePage:
         return f"FrameLocator({selector})"
 
 
+class _FakeRoute:
+    def __init__(self) -> None:
+        self.fulfilled: dict[str, Any] | None = None
+
+    def fulfill(self, **kwargs: Any) -> None:
+        self.fulfilled = kwargs
+
+
+class _FakeRoutedPage(_FakePage):
+    def __init__(self) -> None:
+        super().__init__()
+        self.routes: dict[str, Any] = {}
+        self.goto_calls: list[tuple[str, str]] = []
+
+    def route(self, url: str, handler: Any) -> None:
+        self.routes[url] = handler
+
+    def goto(self, url: str, wait_until: str = "load") -> None:
+        self.goto_calls.append((url, wait_until))
+        handler = self.routes[url]
+        fake_route = _FakeRoute()
+        handler(fake_route)
+        if fake_route.fulfilled is not None:
+            self.html = str(fake_route.fulfilled["body"])
+
+
+def test_split_view_narrator_open_uses_same_origin_route_for_http() -> None:
+    """Verify HTTP(S) targets use same-origin page.route() to preserve SameSite cookies."""
+    page = _FakeRoutedPage()
+    narrator = SplitViewNarrator(
+        _make_sample_app(),
+        "http://127.0.0.1:8080/dashboard/ui",
+        page=page,
+        record_mode=False,
+    )
+    narrator.open()
+    expected_wrapper = "http://127.0.0.1:8080/__split_view__"
+    assert page.goto_calls == [(expected_wrapper, "domcontentloaded")]
+    assert expected_wrapper in page.routes
+    assert page.html is not None
+    assert 'src="http://127.0.0.1:8080/dashboard/ui"' in page.html
+
+
+def test_split_view_narrator_open_falls_back_to_set_content_for_non_http() -> None:
+    """Verify non-HTTP(S) URLs fall back cleanly to page.set_content()."""
+    page = _FakeRoutedPage()
+    narrator = SplitViewNarrator(
+        _make_sample_app(),
+        "file:///tmp/demo.html",
+        page=page,
+        record_mode=False,
+    )
+    narrator.open()
+    assert page.goto_calls == []
+    assert page.routes == {}
+    assert page.html is not None
+    assert 'src="file:///tmp/demo.html"' in page.html
+
+
 def test_build_split_view_html_orientations_and_validation() -> None:
     """Verify side-by-side/stacked HTML layout, escaping, and ratio validation."""
     html_sbs = build_split_view_html(

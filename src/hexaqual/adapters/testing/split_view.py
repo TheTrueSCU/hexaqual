@@ -12,6 +12,7 @@ from __future__ import annotations
 import html
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from typer.testing import CliRunner, Result
 
@@ -245,7 +246,15 @@ class SplitViewNarrator(BaseNarrator):
         return self.page.frame_locator("#hq-ui-frame")
 
     def open(self) -> None:
-        """Load the split-screen HTML wrapper onto the attached Playwright page."""
+        """Load the split-screen HTML wrapper onto the attached Playwright page.
+
+        Notes/Architectural Intent:
+            Serves the wrapper HTML on a same-origin virtual path (``/__split_view__``)
+            for HTTP(S) targets so Chromium preserves ``SameSite=Lax``/``Strict``
+            session cookies inside the embedded iframe. Falls back to
+            ``page.set_content()`` for non-HTTP(S) URLs or lightweight page doubles
+            that do not implement ``route``/``goto``.
+        """
         if self.page is None or self._opened:
             return
         wrapper_html = build_split_view_html(
@@ -254,7 +263,27 @@ class SplitViewNarrator(BaseNarrator):
             orientation=self.orientation,
             split_ratio=self.split_ratio,
         )
-        self.page.set_content(wrapper_html, wait_until="domcontentloaded")
+        parsed = urlsplit(self.url)
+        route_fn = getattr(self.page, "route", None)
+        goto_fn = getattr(self.page, "goto", None)
+        if (
+            parsed.scheme in ("http", "https")
+            and parsed.netloc
+            and callable(route_fn)
+            and callable(goto_fn)
+        ):
+            wrapper_url = f"{parsed.scheme}://{parsed.netloc}/__split_view__"
+            route_fn(
+                wrapper_url,
+                lambda route: route.fulfill(
+                    status=200,
+                    content_type="text/html; charset=utf-8",
+                    body=wrapper_html,
+                ),
+            )
+            goto_fn(wrapper_url, wait_until="domcontentloaded")
+        else:
+            self.page.set_content(wrapper_html, wait_until="domcontentloaded")
         self._opened = True
 
     def step(self, title: str, *, record: bool = True) -> None:

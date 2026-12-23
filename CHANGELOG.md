@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.17.1 (2026-12-22)
+
+### Fixes
+* **Same-Origin `SplitViewNarrator` Wrapper (`#113`)**:
+  - Updated `SplitViewNarrator.open()` to serve the split-view wrapper HTML on a same-origin virtual path (`{scheme}://{netloc}/__split_view__`) via `page.route()` + `page.goto()` for HTTP(S) targets so Chromium preserves `SameSite=Lax`/`Strict` session cookies inside the embedded iframe.
+  - Falls back cleanly to `page.set_content()` for non-HTTP(S) URLs and lightweight page doubles without `route`/`goto`.
+  - Added unit tests covering both the same-origin HTTP(S) routing path and the non-HTTP(S) fallback.
+
 ## v0.17.0 (2026-12-22)
 
 ### Features
