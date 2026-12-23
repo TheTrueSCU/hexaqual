@@ -18,6 +18,7 @@ from hexaqual.utils.mutation_slicing import (
     estimate_file_operator_weights,
     partition_operators_lpt,
     partition_targets_lpt,
+    split_heavy_operator_group,
 )
 
 
@@ -132,6 +133,24 @@ class _MutationJobMixin:
         shards: list[list[str] | None] = list(op_shards)
         return shards if len(shards) > 1 else [None]
 
+    def _expand_group_shards(
+        self,
+        package_dir: Path,
+        group: list[str],
+        operators: Sequence[str] | None,
+        *,
+        is_gremlins: bool,
+    ) -> list[tuple[list[str], list[str] | None]]:
+        """Expand a target group into ``(sub_group, operator_shard)`` pairs."""
+        if not is_gremlins:
+            return [(group, None)]
+        op_shard_list = self._expand_operator_shards(package_dir, group, operators)
+        expanded: list[tuple[list[str], list[str] | None]] = []
+        for op_shard in op_shard_list:
+            for sub_group in split_heavy_operator_group(package_dir, group, op_shard):
+                expanded.append((sub_group, op_shard))
+        return expanded
+
     def _build_mutation_job_specs(
         self,
         run_id: str,
@@ -203,12 +222,10 @@ class _MutationJobMixin:
         job_specs: list[dict[str, Any]] = []
 
         for idx, group in enumerate(target_groups):
-            op_shard_list: list[list[str] | None] = (
-                self._expand_operator_shards(package_dir, group, operators)
-                if is_gremlins
-                else [None]
+            expanded_pairs = self._expand_group_shards(
+                package_dir, group, operators, is_gremlins=is_gremlins
             )
-            for op_idx, op_shard in enumerate(op_shard_list):
+            for op_idx, (sub_group, op_shard) in enumerate(expanded_pairs):
                 job_specs.append(
                     self._build_single_mutation_job_spec(
                         run_id=run_id,
@@ -221,14 +238,14 @@ class _MutationJobMixin:
                         numprocesses=numprocesses,
                         batch_size=batch_size,
                         report_file=report_file,
-                        target_files=group if group else None,
+                        target_files=sub_group if sub_group else None,
                         operators=op_shard,
                         mutant_timeout=mutant_timeout,
                         prescan_workers=prescan_workers,
                         coverage_timeout=coverage_timeout,
                         idx=idx,
                         op_idx=op_idx,
-                        has_op_shards=len(op_shard_list) > 1,
+                        has_op_shards=len(expanded_pairs) > 1,
                     )
                 )
 
