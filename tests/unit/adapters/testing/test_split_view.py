@@ -139,3 +139,31 @@ def test_split_view_narrator_record_mode_writes_vtt_and_webm(tmp_path: Path) -> 
     assert "output" in event_types
     assert any("window.__hqAppendTerminal" in s for s, _ in page.eval_calls)
     assert any("window.__hqSetCaption" in s for s, _ in page.eval_calls)
+
+
+@pytest.mark.asyncio
+async def test_split_view_narrator_running_loop_and_no_video(tmp_path: Path) -> None:
+    """Verify run_command works inside an active event loop and finish handles no video."""
+    page = _FakePage(video_path=tmp_path / "missing.webm")
+    app = _make_sample_app()
+    narrator = SplitViewNarrator(
+        app,
+        "http://127.0.0.1:8080/ui",
+        page=page,
+        output_name="loop-demo",
+        output_dir=tmp_path / "out",
+        record_mode=True,
+    )
+    narrator.open()
+    res = narrator.run_command(["--name", "async"], record=False)
+    assert res.exit_code == 0
+    assert "hello async" in res.stdout
+
+    res_rec = narrator.run_command(["--name", "recorded"])
+    assert res_rec.exit_code == 0
+    assert "hello recorded" in res_rec.stdout
+
+    # finish() with no active step and missing video emits only .vtt
+    artifacts = narrator.finish()
+    assert set(artifacts.keys()) == {"vtt"}
+    assert artifacts["vtt"].is_file()
