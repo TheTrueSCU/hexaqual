@@ -1,19 +1,73 @@
-"""Testing utilities, narrative demo recorders, and terminal event capture."""
+"""Testing utilities, narrative demo recorders, and terminal event capture.
 
-from hexaqual.adapters.testing.events import TerminalEvent
-from hexaqual.adapters.testing.narrator import CliNarrator
-from hexaqual.adapters.testing.split_view import (
-    SplitOrientation,
-    SplitViewNarrator,
-    build_split_view_html,
-)
-from hexaqual.adapters.testing.terminal import render_cli_demo_video
+Notes/Architectural Intent:
+    Uses PEP 562 lazy ``__getattr__`` exports so loading the ``pytest11`` entry
+    point (``hexaqual.adapters.testing.github_fixtures``) does not eagerly import
+    narrator or rendering modules before ``pytest-cov`` attaches tracing.
+"""
+
+import importlib
+from typing import Any
+
+_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    "atomic_write_text": ("hexaqual.adapters.testing.common", "atomic_write_text"),
+    "BaseNarrator": ("hexaqual.adapters.testing.common", "BaseNarrator"),
+    "build_split_view_html": ("hexaqual.adapters.testing.split_view", "build_split_view_html"),
+    "CAPTION_BANNER_SCRIPT": ("hexaqual.adapters.testing.cursor", "CAPTION_BANNER_SCRIPT"),
+    "CliNarrator": ("hexaqual.adapters.testing.narrator", "CliNarrator"),
+    "DEFAULT_OUTPUT_DIR": ("hexaqual.adapters.testing.common", "DEFAULT_OUTPUT_DIR"),
+    "format_vtt_time": ("hexaqual.adapters.testing.common", "format_vtt_time"),
+    "is_record_demo": ("hexaqual.adapters.testing.common", "is_record_demo"),
+    "render_cli_demo_video": ("hexaqual.adapters.testing.terminal", "render_cli_demo_video"),
+    "run_typer_command": ("hexaqual.adapters.testing.common", "run_typer_command"),
+    "smart_click": ("hexaqual.adapters.testing.cursor", "smart_click"),
+    "SplitOrientation": ("hexaqual.adapters.testing.split_view", "SplitOrientation"),
+    "SplitViewNarrator": ("hexaqual.adapters.testing.split_view", "SplitViewNarrator"),
+    "TerminalEvent": ("hexaqual.adapters.testing.events", "TerminalEvent"),
+    "VIRTUAL_CURSOR_SCRIPT": ("hexaqual.adapters.testing.cursor", "VIRTUAL_CURSOR_SCRIPT"),
+    "WebNarrator": ("hexaqual.adapters.testing.web", "WebNarrator"),
+    "write_vtt": ("hexaqual.adapters.testing.common", "write_vtt"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily import testing exports on first attribute access.
+
+    Args:
+        name: Public attribute name requested from this package.
+
+    Returns:
+        Resolved module attribute.
+
+    Raises:
+        AttributeError: If ``name`` is not a declared public export.
+    """
+    target = _LAZY_EXPORTS.get(name)
+    if target is None:
+        msg = f"module {__name__!r} has no attribute {name!r}"
+        raise AttributeError(msg)
+    module_name, attr_name = target
+    value = getattr(importlib.import_module(module_name), attr_name)
+    globals()[name] = value
+    return value
+
 
 __all__ = [
+    "atomic_write_text",
+    "BaseNarrator",
     "build_split_view_html",
+    "CAPTION_BANNER_SCRIPT",
     "CliNarrator",
+    "DEFAULT_OUTPUT_DIR",
+    "format_vtt_time",
+    "is_record_demo",
     "render_cli_demo_video",
+    "run_typer_command",
+    "smart_click",
     "SplitOrientation",
     "SplitViewNarrator",
     "TerminalEvent",
+    "VIRTUAL_CURSOR_SCRIPT",
+    "WebNarrator",
+    "write_vtt",
 ]

@@ -1,0 +1,102 @@
+"""Unit tests for shared narrator timeline, WebVTT, and CLI execution helpers."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+import typer
+from typer.testing import CliRunner
+
+from hexaqual.adapters.testing.common import (
+    BaseNarrator,
+    atomic_write_text,
+    format_vtt_time,
+    is_record_demo,
+    run_typer_command,
+    write_vtt,
+)
+
+
+def test_is_record_demo_env_and_override(monkeypatch) -> None:
+    """Verify explicit overrides take precedence over RECORD_DEMO env parsing."""
+    monkeypatch.delenv("RECORD_DEMO", raising=False)
+    assert is_record_demo() is False
+    assert is_record_demo(True) is True
+
+    monkeypatch.setenv("RECORD_DEMO", "true")
+    assert is_record_demo() is True
+    assert is_record_demo(False) is False
+
+
+def test_format_vtt_time_clamps_and_rolls_over() -> None:
+    """Verify WebVTT timestamps handle negatives and millisecond rounding rollover."""
+    assert format_vtt_time(-2.5) == "00:00:00.000"
+    assert format_vtt_time(0.0) == "00:00:00.000"
+    assert format_vtt_time(3661.234) == "01:01:01.234"
+    assert format_vtt_time(59.9999) == "00:01:00.000"
+
+
+def test_atomic_write_text_and_write_vtt(tmp_path: Path) -> None:
+    """Verify atomic text and WebVTT writers produce expected UTF-8 output."""
+    text_path = tmp_path / "nested" / "note.txt"
+    written = atomic_write_text(text_path, "hello")
+    assert written == text_path
+    assert written.read_text(encoding="utf-8") == "hello"
+
+    vtt_path = tmp_path / "demo.vtt"
+    out = write_vtt([(0.0, 1.5, "Step 1"), (1.5, 3.0, "Step 2")], vtt_path)
+    content = out.read_text(encoding="utf-8")
+    assert content.startswith("WEBVTT\n\n1\n00:00:00.000 --> 00:00:01.500\nStep 1\n")
+    assert "2\n00:00:01.500 --> 00:00:03.000\nStep 2\n" in content
+
+
+def test_run_typer_command_sync_and_running_loop() -> None:
+    """Verify run_typer_command works both synchronously and inside asyncio loops."""
+    app = typer.Typer()
+
+    @app.command()
+    def echo(msg: str) -> None:
+        typer.echo(f"echo:{msg}")
+
+    runner = CliRunner()
+    sync_res = run_typer_command(runner, app, ["sync"])
+    assert sync_res.exit_code == 0
+    assert "echo:sync" in sync_res.stdout
+
+    async def invoke_in_loop():
+        return run_typer_command(runner, app, ["async"])
+
+    async_res = asyncio.run(invoke_in_loop())
+    assert async_res.exit_code == 0
+    assert "echo:async" in async_res.stdout
+
+
+def test_base_narrator_timeline_lifecycle(tmp_path: Path) -> None:
+    """Verify BaseNarrator records, flushes, resets, and syncs cleanly."""
+    narrator = BaseNarrator(output_name="base", output_dir=tmp_path, record_mode=True)
+    narrator.record_caption_step("First")
+    narrator.record_caption_step("Second")
+    vtt_path = narrator.flush_captions()
+    content = vtt_path.read_text(encoding="utf-8")
+    assert "First" in content
+    assert "Second" in content
+    assert len(narrator.captions) == 2
+
+    narrator.sync(0.001)
+    narrator.reset_timeline()
+    assert narrator.captions == []
+    assert narrator.elapsed() >= 0.0
+
+
+def test_testing_package_lazy_exports() -> None:
+    """Verify PEP 562 lazy exports resolve public symbols and reject unknown names."""
+    import pytest
+
+    import hexaqual.adapters.testing as testing_pkg
+
+    assert testing_pkg.WebNarrator.__name__ == "WebNarrator"
+    assert testing_pkg.CliNarrator.__name__ == "CliNarrator"
+    assert testing_pkg.SplitViewNarrator.__name__ == "SplitViewNarrator"
+    with pytest.raises(AttributeError, match="no attribute 'NoSuchThing'"):
+        _ = testing_pkg.NoSuchThing

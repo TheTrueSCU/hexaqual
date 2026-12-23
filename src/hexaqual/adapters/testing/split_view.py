@@ -1,28 +1,24 @@
 """Synchronized side-by-side CLI + browser UI demo narrator (#106).
 
 Notes/Architectural Intent:
-    Reuses ``CliNarrator``'s ``TerminalEvent`` model and atomic ``.vtt`` writer
-    while embedding the live target web UI in an ``<iframe>`` next to a
-    JavaScript terminal pane driven by a single monotonic clock. Navigating or
+    Reuses ``BaseNarrator``'s monotonic timeline and atomic ``.vtt`` writer,
+    ``run_typer_command``, and ``smart_click`` while embedding the live target
+    web UI in an ``<iframe>`` next to a JavaScript terminal pane. Navigating or
     reloading inside the ``<iframe>`` preserves terminal history and captions.
 """
 
 from __future__ import annotations
 
-import asyncio
 import html
-import os
 import shutil
-import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Literal
 
 from typer.testing import CliRunner, Result
 
+from hexaqual.adapters.testing.common import BaseNarrator, run_typer_command
+from hexaqual.adapters.testing.cursor import smart_click
 from hexaqual.adapters.testing.events import TerminalEvent
-from hexaqual.adapters.testing.narrator import CliNarrator
-from hexaqual.adapters.testing.terminal import _atomic_write_text
 
 SplitOrientation = Literal["side-by-side", "stacked"]
 
@@ -182,12 +178,12 @@ def build_split_view_html(
     )
 
 
-class SplitViewNarrator:
+class SplitViewNarrator(BaseNarrator):
     """Records synchronized CLI commands and a live browser UI pane in one timeline.
 
     Notes/Architectural Intent:
-        1. Uses ``time.monotonic()`` as the single clock source for CLI events,
-           UI step markers, and exported WebVTT captions.
+        1. Inherits ``BaseNarrator``'s ``time.monotonic()`` timeline so CLI events,
+           UI step markers, and exported WebVTT captions share one clock source.
         2. In normal CI mode (``RECORD_DEMO != 1``), executes CLI commands with
            zero artificial delays while still exposing ``ui_frame`` for assertions.
     """
@@ -220,32 +216,22 @@ class SplitViewNarrator:
             title: Optional display title shown on the terminal pane header.
             record_mode: Explicit override for ``RECORD_DEMO`` environment detection.
         """
+        super().__init__(
+            output_name=output_name or "split-demo",
+            output_dir=output_dir,
+            record_mode=record_mode,
+        )
         self.app = app
         self.url = url
         self.page = page
-        self.output_name = output_name or "split-demo"
-        self.output_dir = output_dir or Path("docs/assets/demos")
         app_name = getattr(getattr(app, "info", None), "name", None)
         self.bin_name = bin_name or app_name or "hexaqual"
         self.orientation: SplitOrientation = orientation
         self.split_ratio = split_ratio
         self.title = title or f"{self.bin_name} Split-View Demo"
-        self.record_mode = (
-            bool(record_mode)
-            if record_mode is not None
-            else os.environ.get("RECORD_DEMO") in ("1", "true", "True")
-        )
         self.runner = CliRunner()
-        self._start_mono: float = time.monotonic()
         self.events: list[TerminalEvent] = []
-        self.captions: list[tuple[float, float, str]] = []
-        self._current_step_start: float | None = None
-        self._current_step_text: str | None = None
         self._opened = False
-
-    def _elapsed(self) -> float:
-        """Return elapsed seconds on the shared monotonic timeline."""
-        return max(0.0, time.monotonic() - self._start_mono)
 
     @property
     def ui_frame(self) -> Any:
@@ -281,11 +267,7 @@ class SplitViewNarrator:
         """
         if not record:
             return
-        now = self._elapsed()
-        if self._current_step_start is not None and self._current_step_text is not None:
-            self.captions.append((self._current_step_start, now, self._current_step_text))
-        self._current_step_start = now
-        self._current_step_text = title
+        now = self.record_caption_step(title)
 
         if self.record_mode:
             self.events.append(TerminalEvent(event_type="step", payload=title, timestamp=now))
@@ -298,6 +280,24 @@ class SplitViewNarrator:
                     "([k, p]) => window.__hqAppendTerminal && window.__hqAppendTerminal(k, p)",
                     ["step", f"# {title}"],
                 )
+
+    def click(self, locator: Any, caption: str | None = None, steps: int = 35) -> None:
+        """Click an element in the split-view page with smooth cursor motion when recording.
+
+        Args:
+            locator: Playwright ``Locator`` (for example, from ``self.ui_frame``).
+            caption: Optional subtitle displayed before clicking.
+            steps: Mouse interpolation steps used in recording mode.
+
+        Raises:
+            RuntimeError: If no Playwright ``page`` was attached to this narrator.
+        """
+        if self.page is None:
+            msg = "SplitViewNarrator.click requires an attached Playwright page."
+            raise RuntimeError(msg)
+        if caption:
+            self.step(caption)
+        smart_click(self.page, locator, steps=steps, record_mode=self.record_mode)
 
     def run_command(
         self,
@@ -320,7 +320,7 @@ class SplitViewNarrator:
         cmd_line = f"$ {self.bin_name} {' '.join(args)}\n"
         if self.record_mode and record:
             self.events.append(
-                TerminalEvent(event_type="input", payload=cmd_line, timestamp=self._elapsed())
+                TerminalEvent(event_type="input", payload=cmd_line, timestamp=self.elapsed())
             )
         if self.page is not None and self._opened and record:
             self.page.evaluate(
@@ -328,22 +328,12 @@ class SplitViewNarrator:
                 ["input", cmd_line],
             )
 
-        try:
-            asyncio.get_running_loop()
-            loop_running = True
-        except RuntimeError:
-            loop_running = False
-
-        if loop_running:
-            with ThreadPoolExecutor(max_workers=1) as pool:
-                res = pool.submit(self.runner.invoke, self.app, args, input=input, env=env).result()
-        else:
-            res = self.runner.invoke(self.app, args, input=input, env=env)
+        res = run_typer_command(self.runner, self.app, args, env=env, input=input)
 
         output_text = res.stdout or ""
         if self.record_mode and record and output_text:
             self.events.append(
-                TerminalEvent(event_type="output", payload=output_text, timestamp=self._elapsed())
+                TerminalEvent(event_type="output", payload=output_text, timestamp=self.elapsed())
             )
         if self.page is not None and self._opened and record and output_text:
             self.page.evaluate(
@@ -351,15 +341,6 @@ class SplitViewNarrator:
                 ["output", output_text],
             )
         return res
-
-    def sync(self, delay_seconds: float = 0.6) -> None:
-        """Pause briefly in ``RECORD_DEMO=1`` mode so viewers can observe state updates.
-
-        Args:
-            delay_seconds: Seconds to wait during demo recording (no-op in normal CI).
-        """
-        if self.record_mode and delay_seconds > 0:
-            time.sleep(delay_seconds)
 
     def finish(self) -> dict[str, Path]:
         """Finalize recording and persist synchronized ``.vtt`` (and ``.webm`` if captured).
@@ -370,32 +351,14 @@ class SplitViewNarrator:
         if not self.record_mode:
             return {}
 
-        now = self._elapsed()
-        if self._current_step_start is not None and self._current_step_text is not None:
-            self.captions.append((self._current_step_start, now, self._current_step_text))
-            self._current_step_start = None
-            self._current_step_text = None
-
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-        artifacts: dict[str, Path] = {}
-
-        vtt_lines = ["WEBVTT", ""]
-        for idx, (start_s, end_s, text) in enumerate(self.captions, start=1):
-            vtt_lines.append(str(idx))
-            vtt_lines.append(
-                f"{CliNarrator._format_vtt_time(start_s)} --> {CliNarrator._format_vtt_time(end_s)}"
-            )
-            vtt_lines.append(text)
-            vtt_lines.append("")
-        vtt_path = self.output_dir / f"{self.output_name}.vtt"
-        _atomic_write_text(vtt_path, "\n".join(vtt_lines), encoding="utf-8")
-        artifacts["vtt"] = vtt_path
+        base_name = self.output_name or "split-demo"
+        artifacts: dict[str, Path] = {"vtt": self.flush_captions(default_name=base_name)}
 
         video = getattr(self.page, "video", None) if self.page is not None else None
         if video is not None and hasattr(video, "path"):
             raw_video = Path(video.path())
             if raw_video.is_file():
-                target_video = self.output_dir / f"{self.output_name}.webm"
+                target_video = self.output_dir / f"{base_name}.webm"
                 shutil.copy2(raw_video, target_video)
                 artifacts["webm"] = target_video
 
