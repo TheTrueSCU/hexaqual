@@ -40,7 +40,28 @@ A lazy import inside a function or method is **only** permitted if ALL three cri
 
 ---
 
-## 4. Automated Verification
+## 4. PEP 562 Lazy Re-Exports for `pytest11` & Umbrella Packages
+
+- When a `pytest11` plugin or umbrella package must avoid eagerly importing heavy dependencies at module load time (e.g. so `pytest-cov` attaches tracing before workspace packages import), prefer **PEP 562 `__getattr__` + `__dir__` re-exports in `__init__.py`** over in-function imports of required dependencies.
+- Reuse the pure-stdlib helpers from `hexaqual.utils.lazy_exports` (`resolve_lazy_export`, `get_lazy_dir`) — or keep a pure-stdlib-only copy if the package cannot import `hexaqual` at plugin load time:
+  ```python
+  _LAZY_EXPORTS: dict[str, tuple[str, str | None]] = {
+      "MySymbol": ("my_pkg.adapters.mod", "MySymbol"),
+      "submod": ("my_pkg.submod", None),
+  }
+
+
+  def __dir__() -> list[str]:
+      return get_lazy_dir(_LAZY_EXPORTS, globals())
+
+
+  def __getattr__(name: str) -> Any:
+      return resolve_lazy_export(name, _LAZY_EXPORTS, __name__, globals())
+  ```
+
+---
+
+## 5. Automated Verification
 
 - Run the AST lazy import audit skill prior to commits:
   ```bash

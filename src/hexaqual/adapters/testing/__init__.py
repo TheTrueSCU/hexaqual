@@ -6,8 +6,9 @@ Notes/Architectural Intent:
     narrator or rendering modules before ``pytest-cov`` attaches tracing.
 """
 
-import importlib
 from typing import TYPE_CHECKING, Any
+
+from hexaqual.utils.lazy_exports import get_lazy_dir, resolve_lazy_export
 
 if TYPE_CHECKING:
     from hexaqual.adapters.testing.common import (
@@ -36,7 +37,7 @@ if TYPE_CHECKING:
     from hexaqual.adapters.testing.terminal import render_cli_demo_video
     from hexaqual.adapters.testing.web import WebNarrator
 
-_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+_LAZY_EXPORTS: dict[str, tuple[str, str | None]] = {
     "atomic_write_text": ("hexaqual.adapters.testing.common", "atomic_write_text"),
     "BaseNarrator": ("hexaqual.adapters.testing.common", "BaseNarrator"),
     "build_split_view_html": ("hexaqual.adapters.testing.split_view", "build_split_view_html"),
@@ -59,6 +60,15 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
 }
 
 
+def __dir__() -> list[str]:
+    """Return module globals and lazily declared public exports.
+
+    Returns:
+        Sorted list of exposed attribute names.
+    """
+    return get_lazy_dir(_LAZY_EXPORTS, globals())
+
+
 def __getattr__(name: str) -> Any:
     """Lazily import testing exports on first attribute access.
 
@@ -71,14 +81,7 @@ def __getattr__(name: str) -> Any:
     Raises:
         AttributeError: If ``name`` is not a declared public export.
     """
-    target = _LAZY_EXPORTS.get(name)
-    if target is None:
-        msg = f"module {__name__!r} has no attribute {name!r}"
-        raise AttributeError(msg)
-    module_name, attr_name = target
-    value = getattr(importlib.import_module(module_name), attr_name)
-    globals()[name] = value
-    return value
+    return resolve_lazy_export(name, _LAZY_EXPORTS, __name__, globals())
 
 
 __all__ = [
