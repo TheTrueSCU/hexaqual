@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.18.0 (2026-12-26)
+
+### Features
+* **Pure-Stdlib PEP 562 Lazy Export Helpers (`hexaqual.utils.lazy_exports`, `#117`, `#118`)**:
+  - Added `resolve_lazy_export()` and `get_lazy_dir()` with zero third-party/workspace dependencies so `pytest11` plugins and umbrella packages can defer heavy imports until first attribute access while preserving `dir(pkg)`.
+  - Re-exported both helpers from `hexaqual.utils` and migrated `hexaqual.adapters.testing.__init__` to use them (adding `__dir__()`).
+  - Documented the canonical PEP 562 pattern in `hexaqual-lazy-imports.md` (`## 4.`).
+* **Ecosystem Diagram Sync (`#115`, `#116`)**:
+  - Updated canonical `docs/ecosystem.md` with `hexaqueue-executors` and `hexaqueue-client`.
+
 ## v0.17.1 (2026-12-22)
 
 ### Fixes
