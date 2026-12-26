@@ -37,3 +37,15 @@ def test_get_lazy_dir_includes_globals_and_exports() -> None:
     """Verify get_lazy_dir returns sorted union of namespace and lazy exports."""
     result = get_lazy_dir({"b_export": ("json", None)}, {"a_local": 1})
     assert result == ["a_local", "b_export"]
+
+
+def test_adapters_testing_lazy_dir_and_getattr() -> None:
+    """Verify hexaqual.adapters.testing exposes lazy exports via __dir__ and __getattr__."""
+    from hexaqual.adapters import testing
+
+    names = dir(testing)
+    assert "SplitViewNarrator" in names
+    assert "WebNarrator" in names
+    assert testing.SplitViewNarrator is not None
+    with pytest.raises(AttributeError, match="no attribute 'does_not_exist'"):
+        _ = testing.does_not_exist
