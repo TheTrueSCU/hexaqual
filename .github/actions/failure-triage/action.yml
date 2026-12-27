@@ -12,7 +12,7 @@ inputs:
   model:
     description: "Gemini model identifier"
     required: false
-    default: "gemini-2.5-flash"
+    default: "gemini-3.8-flash"
   max-lines:
     description: "Maximum trailing failed log lines sent to Gemini"
     required: false

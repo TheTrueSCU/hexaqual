@@ -128,7 +128,7 @@ def workflows_triage(
         help="Optional URL to the failing GitHub Actions run.",
     ),
     model: str = typer.Option(
-        "gemini-2.5-flash",
+        "gemini-3.8-flash",
         "--model",
         help="Gemini model identifier.",
     ),
@@ -150,7 +150,7 @@ def workflows_triage(
         log_file: Path to the captured failed log output.
         workflow_name: Display name of the failing workflow.
         run_url: Optional URL linking to the failing workflow run.
-        model: Gemini model identifier (default ``gemini-2.5-flash``).
+        model: Gemini model identifier (default ``gemini-3.8-flash``).
         max_lines: Maximum trailing log lines sent to the API.
         out: Optional output Markdown path.
 
