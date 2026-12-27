@@ -24,24 +24,39 @@ DEFAULT_MAX_LOG_CHARS = 12_000
 _GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
+_FAILURE_MARKERS = ("FAILED ", "ERROR ", "Traceback ", "##[error]")
+_MAX_KEY_FAILURE_LINES = 40
+
+
 def extract_log_tail(
     log_text: str,
     *,
     max_lines: int = DEFAULT_MAX_LOG_LINES,
     max_chars: int = DEFAULT_MAX_LOG_CHARS,
 ) -> str:
-    """Extract a bounded tail slice of CI failure logs for prompt efficiency.
+    """Extract key failure lines plus a bounded tail slice of CI failure logs.
 
     Args:
         log_text: Raw log text (e.g. from ``gh run view --log-failed``).
         max_lines: Maximum trailing lines to retain.
-        max_chars: Maximum trailing characters to retain.
+        max_chars: Maximum total characters to retain.
 
     Returns:
-        Trimmed log tail string.
+        Trimmed log excerpt containing earlier failure markers (if crowded out
+        by coverage tables) followed by the trailing log lines.
     """
     lines = log_text.splitlines()
-    tailed = "\n".join(lines[-max_lines:]) if max_lines > 0 else ""
+    tail_lines = lines[-max_lines:] if max_lines > 0 else []
+    earlier_lines = lines[:-max_lines] if max_lines > 0 and len(lines) > max_lines else []
+    key_failures = [
+        line for line in earlier_lines if any(marker in line for marker in _FAILURE_MARKERS)
+    ][-_MAX_KEY_FAILURE_LINES:]
+
+    if key_failures:
+        tailed = "\n".join(["[key failure lines]", *key_failures, "", "[log tail]", *tail_lines])
+    else:
+        tailed = "\n".join(tail_lines)
+
     if max_chars > 0 and len(tailed) > max_chars:
         return tailed[-max_chars:]
     return tailed
@@ -148,7 +163,7 @@ def triage_ci_failure(
     body = json.dumps(
         {
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 512},
+            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 2048},
         }
     ).encode("utf-8")
     req = urllib.request.Request(  # noqa: S310
