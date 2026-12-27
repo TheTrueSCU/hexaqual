@@ -68,7 +68,7 @@ jobs:
             iac posture
             --provider "$PROVIDER"
             --severity "$SEVERITY"
-            --step-summary
+            --summary
             -f json
           )
           if [ "$STRICT" = "true" ]; then
