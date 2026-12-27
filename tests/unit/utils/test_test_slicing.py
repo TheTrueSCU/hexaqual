@@ -49,6 +49,12 @@ class TestTestSlicing:
         assert has_tests is False
         assert matrix == {"include": []}
 
+        one = tmp_path / "test_explicit.py"
+        one.write_text("def test_x(): pass\n", encoding="utf-8")
+        explicit_matrix, has_explicit = plan_test_matrix(paths=[one], num_slices=2)
+        assert has_explicit is True
+        assert explicit_matrix == {"include": [{"name": "e2e-01", "targets": one.as_posix()}]}
+
         with pytest.raises(ValueError, match="num_slices"):
             plan_test_matrix(root=tmp_path, num_slices=0)
 
@@ -74,3 +80,15 @@ class TestTestPlanCli:
         assert lines["has_tests"] == "true"
         payload = json.loads(lines["matrix"])
         assert len(payload["include"]) == 2
+
+    def test_cli_stdout_and_invalid_slices(self, tmp_path: Path) -> None:
+        (tmp_path / "test_one.py").write_text("def test_a(): pass\n", encoding="utf-8")
+        runner = CliRunner()
+
+        stdout_res = runner.invoke(test_app, ["plan", "--root", str(tmp_path), "--slices", "1"])
+        assert stdout_res.exit_code == 0
+        assert "has_tests=true" in stdout_res.stdout
+        assert "matrix=" in stdout_res.stdout
+
+        bad_res = runner.invoke(test_app, ["plan", "--root", str(tmp_path), "--slices", "0"])
+        assert bad_res.exit_code != 0
