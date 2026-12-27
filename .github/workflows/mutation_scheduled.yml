@@ -117,7 +117,7 @@ jobs:
             --status-discover "${{ needs.discover-slices.result }}" \
             --status-audit "${{ needs.mutation-audit.result }}" \
             --output mutation-summary.md \
-            --step-summary
+            --summary
 
           if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -s "$GITHUB_STEP_SUMMARY" ]; then
             echo "Step summary written ($(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ') bytes)."

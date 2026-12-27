@@ -43,6 +43,12 @@ def test_extract_log_tail_preserves_earlier_failure_lines() -> None:
     assert "ERROR collecting tests/unit/test_bad.py" in excerpt
     assert "2 failed, 10 passed" in excerpt
 
+    # Even when the trailing lines alone exceed max_chars, earlier failure lines stay intact.
+    huge_tail = ["FAILED pkg/test_a.py::test_boom", *("x" * 200 for _ in range(20))]
+    capped = extract_log_tail("\n".join(huge_tail), max_lines=15, max_chars=500)
+    assert "FAILED pkg/test_a.py::test_boom" in capped
+    assert len(capped) <= 500
+
 
 def test_build_triage_prompt_includes_metadata() -> None:
     """Verify triage prompt embeds workflow name, run URL, and log tail."""

@@ -53,10 +53,16 @@ def extract_log_tail(
     ][-_MAX_KEY_FAILURE_LINES:]
 
     if key_failures:
-        tailed = "\n".join(["[key failure lines]", *key_failures, "", "[log tail]", *tail_lines])
-    else:
-        tailed = "\n".join(tail_lines)
+        header = "\n".join(["[key failure lines]", *key_failures, "", "[log tail]", ""])
+        tail_text = "\n".join(tail_lines)
+        if max_chars > 0 and len(header) + len(tail_text) > max_chars:
+            remaining = max(0, max_chars - len(header))
+            if remaining == 0:
+                return header[:max_chars]
+            return header + tail_text[-remaining:]
+        return header + tail_text
 
+    tailed = "\n".join(tail_lines)
     if max_chars > 0 and len(tailed) > max_chars:
         return tailed[-max_chars:]
     return tailed
