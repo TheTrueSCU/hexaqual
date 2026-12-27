@@ -97,6 +97,23 @@ def test_triage_ci_failure_parses_response_and_handles_errors() -> None:
         assert err_ok is False
         assert "URLError" in err_summary
 
+    from email.message import Message
+
+    http_err = urllib.error.HTTPError(
+        url="https://generativelanguage.googleapis.com/v1beta/models/x:generateContent",
+        code=404,
+        msg="Not Found",
+        hdrs=Message(),
+        fp=None,
+    )
+    with patch("urllib.request.urlopen", side_effect=http_err):
+        http_summary, http_ok = triage_ci_failure(
+            "Error: boom",
+            api_key="test-key",  # pragma: allowlist secret
+        )
+        assert http_ok is False
+        assert "HTTP 404: Not Found" in http_summary
+
 
 def test_workflows_triage_cli_writes_output(tmp_path: Path, monkeypatch) -> None:
     """Verify hexaqual workflows triage writes Markdown output to --out."""
