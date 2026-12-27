@@ -47,6 +47,14 @@ runs:
         REPO: ${{ github.repository }}
       run: |
         set -euo pipefail
+        if [ -z "${GEMINI_API_KEY:-}" ]; then
+          echo "::notice::GEMINI_API_KEY is not set; skipping Gemini failure triage."
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            echo "_Gemini failure triage skipped: \`GEMINI_API_KEY\` is not set._" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+        fi
+
         mkdir -p .cache
         LOG_FILE=".cache/failed-run-${RUN_ID}.log"
         OUT_FILE=".cache/triage-${RUN_ID}.md"
@@ -54,20 +62,13 @@ runs:
 
         gh run view "$RUN_ID" --repo "$REPO" --log-failed > "$LOG_FILE" 2>&1 || true
 
-        ARGS=(
-          workflows triage
-          --log-file "$LOG_FILE"
-          --workflow-name "$WORKFLOW_NAME"
-          --run-url "$RUN_URL"
-          --model "$MODEL"
-          --max-lines "$MAX_LINES"
+        python3 "${{ github.action_path }}/entrypoint.py" \
+          --log-file "$LOG_FILE" \
+          --workflow-name "$WORKFLOW_NAME" \
+          --run-url "$RUN_URL" \
+          --model "$MODEL" \
+          --max-lines "$MAX_LINES" \
           --out "$OUT_FILE"
-        )
-        if command -v hexaqual >/dev/null 2>&1; then
-          hexaqual "${ARGS[@]}"
-        else
-          uvx --from "${{ github.action_path }}/../../.." hexaqual "${ARGS[@]}"
-        fi
 
         if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
           {
