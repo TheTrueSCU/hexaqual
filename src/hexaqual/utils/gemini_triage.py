@@ -4,7 +4,7 @@ Notes/Architectural Intent:
     Zero external SDK dependencies (uses stdlib ``urllib.request`` and ``json``)
     so ``hexaqual`` stays lightweight across all consumer repos. Designed to run
     only on unattended scheduled/nightly workflow failures with tight log caps
-    so per-failure cost stays under ~$0.01 on ``gemini-2.5-flash``.
+    so per-failure cost stays under ~$0.01 on ``gemini-3.8-flash``.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 DEFAULT_MAX_LOG_LINES = 150
 DEFAULT_MAX_LOG_CHARS = 12_000
 _GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -108,7 +108,7 @@ def triage_ci_failure(
         log_text: Raw failing log output.
         workflow_name: Workflow display name for context.
         run_url: Optional URL to the failing Actions run.
-        model: Gemini model identifier (default ``gemini-2.5-flash``).
+        model: Gemini model identifier (default ``gemini-3.8-flash``).
         api_key: Optional explicit API key (defaults to ``GEMINI_API_KEY`` env var).
         max_lines: Maximum trailing log lines sent to Gemini.
         max_chars: Maximum trailing log characters sent to Gemini.
