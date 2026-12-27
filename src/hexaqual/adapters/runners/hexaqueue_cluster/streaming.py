@@ -42,7 +42,7 @@ class _ClusterStreamingMixin:
         _last_print_time: float
         _last_cancel_succeeded: bool
 
-        def _get_headers(self) -> dict[str, str]:
+        def _get_headers(self, *, force_refresh_oidc: bool = False) -> dict[str, str]:
             raise NotImplementedError
 
         def _build_client(self) -> httpx.Client:
@@ -104,7 +104,21 @@ class _ClusterStreamingMixin:
 
         callback_url = f"{self._cluster_url}/v1/runs/{run_id}/callbacks/github"
         try:
-            resp = client.post(callback_url, json=callback_payload, headers=self._get_headers())
+            resp = client.post(
+                callback_url,
+                json=callback_payload,
+                headers=self._get_headers(force_refresh_oidc=True),
+            )
+            if resp.status_code == 401:
+                self._err_console.print(
+                    "[yellow]Async callback registration returned HTTP 401; "
+                    "retrying once with refreshed OIDC token.[/yellow]"
+                )
+                resp = client.post(
+                    callback_url,
+                    json=callback_payload,
+                    headers=self._get_headers(force_refresh_oidc=True),
+                )
         except httpx.HTTPError as exc:
             self._err_console.print(
                 f"[yellow]Async callback registration failed ({exc}); falling back to sync polling.[/yellow]"
