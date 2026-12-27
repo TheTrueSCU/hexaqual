@@ -1,0 +1,187 @@
+"""Pure-stdlib Gemini API helper for concise CI failure triage summaries.
+
+Notes/Architectural Intent:
+    Zero external SDK dependencies (uses stdlib ``urllib.request`` and ``json``)
+    so ``hexaqual`` stays lightweight across all consumer repos. Designed to run
+    only on unattended scheduled/nightly workflow failures with tight log caps
+    so per-failure cost stays under ~$0.01 on ``gemini-2.5-flash``.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import urllib.error
+import urllib.request
+from typing import Any
+
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_MAX_LOG_LINES = 150
+DEFAULT_MAX_LOG_CHARS = 12_000
+_GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+
+
+def extract_log_tail(
+    log_text: str,
+    *,
+    max_lines: int = DEFAULT_MAX_LOG_LINES,
+    max_chars: int = DEFAULT_MAX_LOG_CHARS,
+) -> str:
+    """Extract a bounded tail slice of CI failure logs for prompt efficiency.
+
+    Args:
+        log_text: Raw log text (e.g. from ``gh run view --log-failed``).
+        max_lines: Maximum trailing lines to retain.
+        max_chars: Maximum trailing characters to retain.
+
+    Returns:
+        Trimmed log tail string.
+    """
+    lines = log_text.splitlines()
+    tailed = "\n".join(lines[-max_lines:]) if max_lines > 0 else ""
+    if max_chars > 0 and len(tailed) > max_chars:
+        return tailed[-max_chars:]
+    return tailed
+
+
+def build_triage_prompt(
+    *,
+    workflow_name: str,
+    log_tail: str,
+    run_url: str = "",
+) -> str:
+    """Build a concise root-cause triage prompt for Gemini.
+
+    Args:
+        workflow_name: Human-readable workflow name (e.g. ``Scheduled Fuzzing``).
+        log_tail: Bounded tail of the failing log output.
+        run_url: Optional URL to the failing GitHub Actions run.
+
+    Returns:
+        Structured prompt requesting root cause, affected files, and next step.
+    """
+    header = f"Workflow: {workflow_name}"
+    if run_url:
+        header += f"\nRun URL: {run_url}"
+    return (
+        "You are triaging an unattended GitHub Actions failure. "
+        "Respond concisely in Markdown with exactly three short sections:\n"
+        "### Root Cause\n"
+        "### Likely Files / Tests\n"
+        "### Suggested Next Step\n\n"
+        "Keep the entire response under 180 words and ground every claim in the log.\n\n"
+        f"{header}\n\n"
+        f"```text\n{log_tail}\n```"
+    )
+
+
+def _extract_candidate_text(payload: dict[str, Any]) -> str:
+    """Extract generated text from a Gemini generateContent JSON payload."""
+    candidates = payload.get("candidates")
+    if not isinstance(candidates, list) or not candidates:
+        return ""
+    content = candidates[0].get("content", {})
+    parts = content.get("parts", [])
+    if not isinstance(parts, list):
+        return ""
+    chunks = [str(p.get("text", "")) for p in parts if isinstance(p, dict) and p.get("text")]
+    return "".join(chunks).strip()
+
+
+def triage_ci_failure(
+    log_text: str,
+    *,
+    workflow_name: str = "Scheduled Workflow",
+    run_url: str = "",
+    model: str = DEFAULT_GEMINI_MODEL,
+    api_key: str | None = None,
+    max_lines: int = DEFAULT_MAX_LOG_LINES,
+    max_chars: int = DEFAULT_MAX_LOG_CHARS,
+    timeout_seconds: float = 30.0,
+) -> tuple[str, bool]:
+    """Summarize a failing CI log using the Gemini REST API.
+
+    Args:
+        log_text: Raw failing log output.
+        workflow_name: Workflow display name for context.
+        run_url: Optional URL to the failing Actions run.
+        model: Gemini model identifier (default ``gemini-2.5-flash``).
+        api_key: Optional explicit API key (defaults to ``GEMINI_API_KEY`` env var).
+        max_lines: Maximum trailing log lines sent to Gemini.
+        max_chars: Maximum trailing log characters sent to Gemini.
+        timeout_seconds: HTTP request timeout in seconds.
+
+    Returns:
+        Tuple of ``(markdown_summary, succeeded)``. Fails open with a readable
+        fallback note when the key is missing or the API call fails so triage
+        never breaks CI.
+
+    Notes/Architectural Intent:
+        Uses the ``x-goog-api-key`` header rather than a URL query parameter so
+        the key never appears in exception strings or HTTP proxy logs.
+    """
+    resolved_key = (
+        api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
+    ).strip()
+    if not resolved_key:
+        return (
+            "_Gemini triage skipped: `GEMINI_API_KEY` is not set._",
+            False,
+        )
+
+    tail = extract_log_tail(log_text, max_lines=max_lines, max_chars=max_chars)
+    if not tail.strip():
+        return (
+            "_Gemini triage skipped: failed log output was empty._",
+            False,
+        )
+
+    prompt = build_triage_prompt(
+        workflow_name=workflow_name,
+        log_tail=tail,
+        run_url=run_url,
+    )
+    endpoint = f"{_GEMINI_API_BASE}/{model}:generateContent"
+    body = json.dumps(
+        {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 512},
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(  # noqa: S310
+        endpoint,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": resolved_key,
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:  # noqa: S310
+            raw = resp.read().decode("utf-8")
+        payload = json.loads(raw)
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
+        return (
+            f"_Gemini triage unavailable ({type(exc).__name__})._",
+            False,
+        )
+
+    text = _extract_candidate_text(payload) if isinstance(payload, dict) else ""
+    if not text:
+        return (
+            "_Gemini triage returned an empty response._",
+            False,
+        )
+    return text, True
+
+
+__all__ = [
+    "build_triage_prompt",
+    "DEFAULT_GEMINI_MODEL",
+    "DEFAULT_MAX_LOG_CHARS",
+    "DEFAULT_MAX_LOG_LINES",
+    "extract_log_tail",
+    "triage_ci_failure",
+]
