@@ -30,6 +30,20 @@ def test_extract_log_tail_caps_lines_and_chars() -> None:
     assert char_capped.endswith("line-19")
 
 
+def test_extract_log_tail_preserves_earlier_failure_lines() -> None:
+    """Verify FAILED/ERROR lines above a trailing coverage table are preserved."""
+    lines = [
+        "FAILED tests/unit/test_auth.py::test_token - AssertionError",
+        "ERROR collecting tests/unit/test_bad.py",
+        *[f"pkg/mod_{i}.py  100  20  80%" for i in range(50)],
+        "2 failed, 10 passed",
+    ]
+    excerpt = extract_log_tail("\n".join(lines), max_lines=10, max_chars=12_000)
+    assert "FAILED tests/unit/test_auth.py::test_token" in excerpt
+    assert "ERROR collecting tests/unit/test_bad.py" in excerpt
+    assert "2 failed, 10 passed" in excerpt
+
+
 def test_build_triage_prompt_includes_metadata() -> None:
     """Verify triage prompt embeds workflow name, run URL, and log tail."""
     prompt = build_triage_prompt(
