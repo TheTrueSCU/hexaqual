@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v0.20.0 (2026-12-26)
+
+### Features
+* **Duration Cache Merging & Reusable Action (`hexaqual test durations merge`, `.github/actions/update-durations`, `#123`/`#124`)**:
+  - Extracted shared `resolve_duration_weight()` helper in `hexaqual.utils.test_slicing` and added `merge_test_durations()` to merge JUnit XML/JSON timing reports with existing caches or `--seed` baselines.
+  - Added `hexaqual test durations merge` CLI subcommand (extracted with `test_plan` into `hexaqual.cli.test_plan` to keep `cli/test.py` under the 800-line ceiling).
+  - Added `.github/actions/update-durations/action.yml` composite action wrapping SHA-pinned `download-artifact` → `cache/restore` → `hexaqual test durations merge` → `cache/save`.
+* **Duration-Weighted Mutation Matrix Planning (`hexaqual mutate plan --durations`, `#124`)**:
+  - Added optional `durations=` override to `build_file_slices()`, `build_changed_slices()`, and `plan_mutation_matrix()`.
+  - Added `--durations` flag to `hexaqual mutate plan` and optional `durations` input to `.github/actions/mutate-plan/action.yml`.
+
 ## v0.19.1 (2026-12-26)
 
 ### Features
