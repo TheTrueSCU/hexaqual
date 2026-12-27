@@ -9,10 +9,13 @@ Notes/Architectural Intent:
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
+import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
 
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
@@ -177,11 +180,60 @@ def triage_ci_failure(
     return text, True
 
 
+def main(argv: list[str] | None = None) -> int:
+    """Run Gemini CI failure triage as a standalone pure-stdlib CLI.
+
+    Args:
+        argv: Optional argument list (defaults to ``sys.argv[1:]``).
+
+    Returns:
+        Process exit code (always ``0`` so triage fails open).
+
+    Notes/Architectural Intent:
+        Allows ``.github/actions/failure-triage`` to execute directly with
+        ``python3`` in under a second without installing ``hexaqual``'s full
+        dependency tree or requiring a repository checkout.
+    """
+    parser = argparse.ArgumentParser(
+        description="Summarize a failing GitHub Actions log with Gemini."
+    )
+    parser.add_argument("--log-file", required=True, type=Path)
+    parser.add_argument("--workflow-name", default="Scheduled Workflow")
+    parser.add_argument("--run-url", default="")
+    parser.add_argument("--model", default=DEFAULT_GEMINI_MODEL)
+    parser.add_argument("--max-lines", type=int, default=DEFAULT_MAX_LOG_LINES)
+    parser.add_argument("--out", type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    log_text = (
+        args.log_file.read_text(encoding="utf-8", errors="replace")
+        if args.log_file.is_file()
+        else ""
+    )
+    summary, _ok = triage_ci_failure(
+        log_text,
+        workflow_name=args.workflow_name,
+        run_url=args.run_url,
+        model=args.model,
+        max_lines=args.max_lines,
+    )
+    if args.out is not None:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(summary + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(summary + "\n")
+    return 0
+
+
 __all__ = [
     "build_triage_prompt",
     "DEFAULT_GEMINI_MODEL",
     "DEFAULT_MAX_LOG_CHARS",
     "DEFAULT_MAX_LOG_LINES",
     "extract_log_tail",
+    "main",
     "triage_ci_failure",
 ]
+
+if __name__ == "__main__":
+    raise SystemExit(main())

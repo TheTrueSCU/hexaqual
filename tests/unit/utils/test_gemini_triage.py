@@ -121,3 +121,27 @@ def test_workflows_triage_cli_writes_output(tmp_path: Path, monkeypatch) -> None
     assert out_file.is_file()
     content = out_file.read_text(encoding="utf-8")
     assert "GEMINI_API_KEY" in content
+
+
+def test_gemini_triage_standalone_main(tmp_path: Path, monkeypatch) -> None:
+    """Verify standalone stdlib main() works without hexaqual CLI imports."""
+    from hexaqual.utils.gemini_triage import main as triage_main
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    log_file = tmp_path / "fail.log"
+    log_file.write_text("ERROR boom", encoding="utf-8")
+    out_file = tmp_path / "summary.md"
+
+    rc = triage_main(
+        [
+            "--log-file",
+            str(log_file),
+            "--workflow-name",
+            "Fuzz",
+            "--out",
+            str(out_file),
+        ]
+    )
+    assert rc == 0
+    assert out_file.is_file()
+    assert "GEMINI_API_KEY" in out_file.read_text(encoding="utf-8")
