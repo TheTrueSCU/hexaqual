@@ -320,3 +320,27 @@ def test_split_heavy_operator_group_isolates_boolean_files(tmp_path: Path) -> No
         tmp_path, files, ["boolean"], max_op_weight=10_000
     )
     assert grouped == [files]
+
+
+def test_build_file_slices_respects_durations_override(tmp_path: Path) -> None:
+    """Verify measured durations override AST weights when slicing mutation targets."""
+    slow = tmp_path / "slow.py"
+    fast1 = tmp_path / "fast1.py"
+    fast2 = tmp_path / "fast2.py"
+    # Give slow.py tiny AST while fast1/fast2 have larger ASTs
+    slow.write_text("x = 1\n", encoding="utf-8")
+    fast1.write_text("def f(a, b, c):\n    return (a + b) * c > 0\n", encoding="utf-8")
+    fast2.write_text("def g(a, b, c):\n    return (a - b) * c < 0\n", encoding="utf-8")
+
+    matrix, has_affected = slicing_mod.plan_mutation_matrix(
+        "slices",
+        root=tmp_path,
+        num_slices=2,
+        max_slice_weight=None,
+        durations={"slow.py": 500.0, "fast1.py": 1.0, "fast2.py": 1.0},
+    )
+    assert has_affected is True
+    includes = matrix["include"]
+    assert isinstance(includes, list)
+    assert len(includes) == 2
+    assert includes[0]["targets"] == str(slow)

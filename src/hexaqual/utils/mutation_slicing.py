@@ -17,6 +17,7 @@ from pathlib import Path
 
 from hexaqual.utils.lpt import pack_into_buckets as _pack_into_buckets
 from hexaqual.utils.lpt import partition_targets_lpt as _partition_targets_lpt
+from hexaqual.utils.test_slicing import resolve_duration_weight
 
 DEFAULT_GREMLIN_MUTANT_TIMEOUT = 30
 DEFAULT_MAX_CLUSTER_SLICES = 16
@@ -387,11 +388,21 @@ def _format_slices(
     return result
 
 
+def _resolve_mutation_weight(path: Path, durations: Mapping[str, float] | None) -> int:
+    """Resolve mutation LPT weight from measured durations or AST estimate."""
+    return resolve_duration_weight(
+        path,
+        durations,
+        fallback=estimate_file_mutation_weight(path),
+    )
+
+
 def build_file_slices(
     root: Path = Path("src"),
     num_slices: int = DEFAULT_NUM_SLICES,
     *,
     max_slice_weight: int | None = DEFAULT_MAX_SLICE_WEIGHT,
+    durations: Mapping[str, float] | None = None,
 ) -> list[dict[str, str]]:
     """Partition Python source files under ``root`` into balanced LPT slices.
 
@@ -400,6 +411,8 @@ def build_file_slices(
         num_slices: Maximum number of parallel matrix slices.
         max_slice_weight: Optional per-slice AST weight cap (``None`` or ``0``
             disables capacity capping).
+        durations: Optional mapping of file paths (or basenames) to measured
+            wall-clock seconds overriding AST weight estimates for seen files.
 
     Returns:
         List of ``{"name": ..., "targets": ...}`` dictionaries ordered
@@ -407,12 +420,13 @@ def build_file_slices(
 
     Notes/Architectural Intent:
         Isolates oversized modules into solo slices and dynamically chooses
-        slice count up to ``num_slices`` based on AST mutation density.
+        slice count up to ``num_slices`` based on measured durations or AST
+        mutation density.
     """
     if not root.is_dir():
         return []
     files = [
-        (estimate_file_mutation_weight(path), str(path))
+        (_resolve_mutation_weight(path, durations), str(path))
         for path in sorted(root.rglob("*.py"))
         if path.name != "__init__.py" and "__pycache__" not in path.parts
     ]
@@ -433,6 +447,7 @@ def build_changed_slices(
     num_slices: int = DEFAULT_NUM_SLICES,
     *,
     max_slice_weight: int | None = DEFAULT_MAX_SLICE_WEIGHT,
+    durations: Mapping[str, float] | None = None,
 ) -> list[dict[str, str]]:
     """Partition changed Python source files into LPT-balanced matrix slices.
 
@@ -442,6 +457,8 @@ def build_changed_slices(
         root: Source directory for single-package layouts.
         num_slices: Maximum number of parallel slices per package.
         max_slice_weight: Optional per-slice AST weight cap.
+        durations: Optional mapping of file paths (or basenames) to measured
+            wall-clock seconds overriding AST weight estimates for seen files.
 
     Returns:
         List of slice dictionaries containing ``name``, ``targets``, and
@@ -472,7 +489,7 @@ def build_changed_slices(
             ):
                 pkg_rel = str(Path(*parts[2:]))
                 by_pkg.setdefault(parts[1], []).append(
-                    (estimate_file_mutation_weight(path), pkg_rel)
+                    (_resolve_mutation_weight(path, durations), pkg_rel)
                 )
 
         slices: list[dict[str, str]] = []
@@ -510,7 +527,7 @@ def build_changed_slices(
         return slices
 
     single_files = [
-        (estimate_file_mutation_weight(Path(rel)), rel)
+        (_resolve_mutation_weight(Path(rel), durations), rel)
         for rel in changed
         if rel.endswith(".py")
         and Path(rel).name != "__init__.py"
@@ -534,6 +551,7 @@ def plan_mutation_matrix(
     root: Path = Path("src"),
     num_slices: int = DEFAULT_NUM_SLICES,
     max_slice_weight: int | None = DEFAULT_MAX_SLICE_WEIGHT,
+    durations: Mapping[str, float] | None = None,
 ) -> tuple[dict[str, object], bool]:
     """Build a GitHub Actions matrix payload for mutation testing.
 
@@ -544,6 +562,8 @@ def plan_mutation_matrix(
         root: Source directory for single-package layouts.
         num_slices: Maximum number of slices for slice-based modes.
         max_slice_weight: Optional per-slice AST weight cap.
+        durations: Optional mapping of file paths (or basenames) to measured
+            wall-clock seconds overriding AST weight estimates for seen files.
 
     Returns:
         Tuple of ``(matrix_dict, has_affected)``.
@@ -563,7 +583,10 @@ def plan_mutation_matrix(
         return {"package": packages}, bool(packages)
     if mode == "slices":
         slices = build_file_slices(
-            root=root, num_slices=num_slices, max_slice_weight=max_slice_weight
+            root=root,
+            num_slices=num_slices,
+            max_slice_weight=max_slice_weight,
+            durations=durations,
         )
         return {"include": slices}, bool(slices)
     if mode == "changed-slices":
@@ -573,6 +596,7 @@ def plan_mutation_matrix(
             root=root,
             num_slices=num_slices,
             max_slice_weight=max_slice_weight,
+            durations=durations,
         )
         return {"include": slices}, bool(slices)
     msg = f"Unsupported mutation plan mode: {mode!r}"

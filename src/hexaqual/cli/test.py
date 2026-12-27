@@ -7,17 +7,15 @@ Notes/Architectural Intent:
 
 from __future__ import annotations
 
-import json
 import os
-import sys
 from pathlib import Path
 
 import typer
 
-from hexaqual.utils.test_slicing import (
-    DEFAULT_TEST_SLICES,
-    load_test_durations,
-    plan_test_matrix,
+from hexaqual.cli.test_plan import (
+    test_durations_app,
+    test_durations_merge,
+    test_plan,
 )
 
 __all__ = [
@@ -26,6 +24,8 @@ __all__ = [
     "test_bench",
     "test_benchmark_report",
     "test_boundary",
+    "test_durations_app",
+    "test_durations_merge",
     "test_fuzz",
     "test_impact",
     "test_plan",
@@ -39,6 +39,8 @@ test_app = typer.Typer(
     help="Test execution, coverage audits, and architecture verification.",
     no_args_is_help=True,
 )
+test_app.command("plan")(test_plan)
+test_app.add_typer(test_durations_app, name="durations")
 
 
 def _append_cluster_args(
@@ -663,85 +665,3 @@ def test_benchmark_report(
             with open(summary_path, "a", encoding="utf-8") as f:
                 f.write(f"\n{markdown}\n")
             console.print(f"[green]✓ Benchmark report appended to {summary_path}[/green]")
-
-
-@test_app.command("plan")
-def test_plan(
-    root: Path = typer.Option(
-        Path("tests/e2e"),
-        "--root",
-        help="Directory to scan recursively for pytest files.",
-    ),
-    pattern: str = typer.Option(
-        "test_*.py",
-        "--pattern",
-        help="Glob pattern matching test files under --root.",
-    ),
-    slices: int = typer.Option(
-        DEFAULT_TEST_SLICES,
-        "--slices",
-        help="Maximum number of parallel matrix slices.",
-    ),
-    prefix: str = typer.Option(
-        "e2e",
-        "--prefix",
-        help="Slice name prefix (e.g. 'e2e' produces 'e2e-01', 'e2e-02', ...).",
-    ),
-    separator: str = typer.Option(
-        " ",
-        "--separator",
-        help="Separator joining file paths in each slice's 'targets' field.",
-    ),
-    durations: Path | None = typer.Option(
-        None,
-        "--durations",
-        help="Optional JSON ({path: seconds}) or pytest JUnit XML file for duration-weighted LPT packing.",
-    ),
-    github_output: bool = typer.Option(
-        False,
-        "--github-output",
-        help="Write 'matrix' and 'has_tests' to $GITHUB_OUTPUT when set.",
-    ),
-) -> None:
-    """Plan a duration- or AST-weighted LPT pytest matrix for GitHub Actions fan-out.
-
-    Args:
-        root: Test directory to scan recursively.
-        pattern: Glob pattern matching pytest modules.
-        slices: Maximum number of parallel matrix shards.
-        prefix: Name prefix for generated matrix entries.
-        separator: Join separator for each slice's ``targets`` string.
-        durations: Optional JSON or JUnit XML durations file.
-        github_output: Whether to append outputs to ``$GITHUB_OUTPUT``.
-
-    Raises:
-        typer.BadParameter: If ``slices < 1``.
-
-    Notes/Architectural Intent:
-        Mirrors ``hexaqual mutate plan`` while directing LPT-balanced shards
-        straight to a GitHub Actions ``strategy.matrix`` instead of a remote
-        cluster, cutting sequential E2E/a11y runtime across parallel runners.
-    """
-    duration_map = load_test_durations(durations) if durations is not None else None
-    try:
-        matrix_obj, has_tests = plan_test_matrix(
-            root=root,
-            pattern=pattern,
-            num_slices=slices,
-            prefix=prefix,
-            separator=separator,
-            durations=duration_map,
-        )
-    except ValueError as exc:
-        raise typer.BadParameter(str(exc), param_hint="--slices") from exc
-
-    matrix_json = json.dumps(matrix_obj)
-    has_flag = "true" if has_tests else "false"
-    output_lines = [f"matrix={matrix_json}", f"has_tests={has_flag}"]
-
-    output_path = os.environ.get("GITHUB_OUTPUT", "").strip() if github_output else ""
-    if output_path:
-        with Path(output_path).open("a", encoding="utf-8") as handle:
-            handle.write("\n".join(output_lines) + "\n")
-    else:
-        sys.stdout.write("\n".join(output_lines) + "\n")

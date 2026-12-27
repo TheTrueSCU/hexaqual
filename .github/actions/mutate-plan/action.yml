@@ -26,6 +26,10 @@ inputs:
     description: "Per-slice AST mutation weight cap (isolates heavy files; 0 disables dynamic capping)"
     required: false
     default: "450"
+  durations:
+    description: "Optional JSON ({path: seconds}) or JUnit XML file for duration-weighted LPT packing"
+    required: false
+    default: ""
 
 outputs:
   matrix:
@@ -48,6 +52,7 @@ runs:
         PLAN_ROOT: ${{ inputs.root }}
         PLAN_SLICES: ${{ inputs.slices }}
         PLAN_MAX_WEIGHT: ${{ inputs.max-weight }}
+        PLAN_DURATIONS: ${{ inputs.durations }}
         HAS_SKIP_MUTATION: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:skip-mutation') }}
       run: |
         if [ "${HAS_SKIP_MUTATION}" = "true" ]; then
@@ -74,6 +79,9 @@ runs:
           --max-weight "$PLAN_MAX_WEIGHT"
           --github-output
         )
+        if [ -n "${PLAN_DURATIONS}" ]; then
+          ARGS+=(--durations "$PLAN_DURATIONS")
+        fi
         if command -v hexaqual >/dev/null 2>&1; then
           hexaqual "${ARGS[@]}"
         elif command -v uv >/dev/null 2>&1; then

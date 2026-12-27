@@ -112,8 +112,29 @@ def load_test_durations(path: Path) -> dict[str, float]:
     return totals
 
 
-def _resolve_file_weight(path: Path, durations: Mapping[str, float] | None) -> int:
-    """Resolve integer LPT weight from measured durations or AST test count."""
+def resolve_duration_weight(
+    path: Path,
+    durations: Mapping[str, float] | None,
+    *,
+    fallback: int,
+) -> int:
+    """Resolve an integer LPT weight from measured durations or a fallback estimate.
+
+    Args:
+        path: File path whose weight is being resolved.
+        durations: Optional mapping of normalized POSIX paths (or basenames) to
+            measured wall-clock seconds.
+        fallback: Fallback positive integer weight when no duration matches.
+
+    Returns:
+        Positive integer LPT weight (``max(1, round(seconds * 10))`` on a match,
+        otherwise ``max(1, fallback)``).
+
+    Notes/Architectural Intent:
+        Shared by both ``test_slicing`` and ``mutation_slicing`` so exact,
+        basename, and suffix matching behave identically across test and
+        mutation matrix planners.
+    """
     if durations:
         posix = _normalize_duration_key(path.as_posix())
         for candidate in (posix, path.name):
@@ -122,7 +143,62 @@ def _resolve_file_weight(path: Path, durations: Mapping[str, float] | None) -> i
         for key, secs in durations.items():
             if posix.endswith(key) or key.endswith(posix):
                 return max(1, round(secs * 10))
-    return estimate_test_file_weight(path)
+    return max(1, fallback)
+
+
+def _resolve_file_weight(path: Path, durations: Mapping[str, float] | None) -> int:
+    """Resolve integer LPT weight from measured durations or AST test count."""
+    return resolve_duration_weight(path, durations, fallback=estimate_test_file_weight(path))
+
+
+def merge_test_durations(
+    output_path: Path,
+    *,
+    junit_dir: Path | None = None,
+    inputs: Sequence[Path] | None = None,
+    seed_path: Path | None = None,
+    decimals: int = 2,
+) -> dict[str, float]:
+    """Merge per-file durations from JUnit XML or JSON reports into a JSON cache.
+
+    Args:
+        output_path: Destination JSON file path (also read first as the prior
+            baseline when it already exists).
+        junit_dir: Optional directory whose ``*.xml`` JUnit reports are merged.
+        inputs: Optional explicit JSON or JUnit XML report paths to merge.
+        seed_path: Optional fallback baseline JSON/XML file used when
+            ``output_path`` does not exist yet.
+        decimals: Number of decimal places to round merged durations to.
+
+    Returns:
+        Merged mapping sorted descending by duration (ties broken by path).
+
+    Notes/Architectural Intent:
+        Single pure-stdlib entrypoint backing ``hexaqual test durations merge``
+        and the ``.github/actions/update-durations`` composite action so CI
+        workflows never duplicate JUnit parsing or cache-merging snippets.
+    """
+    if output_path.is_file():
+        merged = load_test_durations(output_path)
+    elif seed_path is not None:
+        merged = load_test_durations(seed_path)
+    else:
+        merged = {}
+
+    sources: list[Path] = []
+    if junit_dir is not None and junit_dir.is_dir():
+        sources.extend(sorted(junit_dir.glob("*.xml")))
+    if inputs:
+        sources.extend(Path(p) for p in inputs)
+
+    for src in sources:
+        for key, seconds in load_test_durations(src).items():
+            merged[key] = round(seconds, decimals)
+
+    ordered = dict(sorted(merged.items(), key=lambda kv: (-kv[1], kv[0])))
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(ordered, indent=2) + "\n", encoding="utf-8")
+    return ordered
 
 
 def plan_test_matrix(
@@ -190,6 +266,8 @@ __all__ = [
     "DEFAULT_TEST_SLICES",
     "estimate_test_file_weight",
     "load_test_durations",
+    "merge_test_durations",
     "partition_targets_lpt",
     "plan_test_matrix",
+    "resolve_duration_weight",
 ]
