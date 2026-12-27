@@ -54,7 +54,7 @@ runs:
 
         gh run view "$RUN_ID" --repo "$REPO" --log-failed > "$LOG_FILE" 2>&1 || true
 
-        python3 "${{ github.action_path }}/../../../src/hexaqual/utils/gemini_triage.py" \
+        python3 "${{ github.action_path }}/fallback.py" \
           --log-file "$LOG_FILE" \
           --workflow-name "$WORKFLOW_NAME" \
           --run-url "$RUN_URL" \
