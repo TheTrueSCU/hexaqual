@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.20.1 (2026-12-27)
+
+### Fixes
+* **Async Callback OIDC Token Refresh (`#129`)**:
+  - Added `force_refresh` to `_fetch_github_oidc_token()` / `force_refresh_oidc` to `_get_headers()` so `_register_github_callback()` always requests a fresh GitHub Actions OIDC JWT and retries once on HTTP 401 instead of falling back to sync polling after a stale token expires.
+* **Gemini Scheduled CI Failure Triage (`#126`, `#128`, `#130`, `#131`, `#132`)**:
+  - Added pure-stdlib `hexaqual.utils.gemini_triage`, `hexaqual workflows triage`, `.github/actions/failure-triage` (`entrypoint.py` shim + early `GEMINI_API_KEY` skip guard), and `.github/workflows/scheduled-triage.yml`.
+  - Default model updated to `gemini-3.8-flash` with `maxOutputTokens: 2048`, HTTP status/reason error reporting, and failure-line preservation (`FAILED `, `ERROR `, `Traceback `, `##[error]`) above trailing coverage tables.
+
 ## v0.20.0 (2026-12-26)
 
 ### Features
