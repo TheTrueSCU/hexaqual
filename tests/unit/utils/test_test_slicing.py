@@ -9,7 +9,11 @@ import pytest
 from typer.testing import CliRunner
 
 from hexaqual.cli.test import test_app
-from hexaqual.utils.test_slicing import estimate_test_file_weight, plan_test_matrix
+from hexaqual.utils.test_slicing import (
+    estimate_test_file_weight,
+    load_test_durations,
+    plan_test_matrix,
+)
 
 
 class TestTestSlicing:
@@ -92,3 +96,43 @@ class TestTestPlanCli:
 
         bad_res = runner.invoke(test_app, ["plan", "--root", str(tmp_path), "--slices", "0"])
         assert bad_res.exit_code != 0
+
+    def test_cli_durations_json_and_junit(self, tmp_path: Path) -> None:
+        slow = tmp_path / "test_slow.py"
+        fast1 = tmp_path / "test_fast1.py"
+        fast2 = tmp_path / "test_fast2.py"
+        for f in (slow, fast1, fast2):
+            f.write_text("def test_x(): pass\n", encoding="utf-8")
+
+        json_file = tmp_path / "durations.json"
+        json_file.write_text(
+            json.dumps({"test_slow.py": 500.0, "test_fast1.py": 10.0, "test_fast2.py": 12.0}),
+            encoding="utf-8",
+        )
+        loaded_json = load_test_durations(json_file)
+        assert loaded_json["test_slow.py"] == 500.0
+        matrix, has_tests = plan_test_matrix(root=tmp_path, num_slices=2, durations=loaded_json)
+        assert has_tests is True
+        # Heavy file must be isolated into its own shard
+        assert matrix["include"][0]["targets"] == slow.as_posix()
+
+        xml_file = tmp_path / "junit.xml"
+        xml_file.write_text(
+            '<testsuite><testcase file="test_slow.py" time="120.5"/>'
+            '<testcase file="test_slow.py" time="79.5"/>'
+            '<testcase file="test_fast1.py" time="5.0"/></testsuite>',
+            encoding="utf-8",
+        )
+        loaded_xml = load_test_durations(xml_file)
+        assert loaded_xml["test_slow.py"] == 200.0
+        assert loaded_xml["test_fast1.py"] == 5.0
+
+        assert load_test_durations(tmp_path / "missing.json") == {}
+
+        runner = CliRunner()
+        res = runner.invoke(
+            test_app,
+            ["plan", "--root", str(tmp_path), "--slices", "2", "--durations", str(json_file)],
+        )
+        assert res.exit_code == 0
+        assert "has_tests=true" in res.stdout

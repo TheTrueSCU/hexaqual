@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.19.1 (2026-12-26)
+
+### Features
+* **Duration-Weighted LPT Matrix Planning (`hexaqual test plan --durations`)**:
+  - Added `load_test_durations()` supporting both JSON (`{path: seconds}`) and pytest JUnit XML (`--junitxml`) reports, with graceful fallback to AST test-count weighting for unseen/new files.
+  - Added `--durations` flag to `hexaqual test plan` so slow E2E suites (e.g. `hexaqueue`'s `e2e-03`) are isolated into dedicated shards based on real wall-clock seconds instead of test count.
+
 ## v0.19.0 (2026-12-26)
 
 ### Features
