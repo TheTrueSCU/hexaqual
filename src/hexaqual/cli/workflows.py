@@ -110,8 +110,76 @@ def workflows_test(
         raise typer.Exit(code=rc)
 
 
+@workflows_app.command("triage")
+def workflows_triage(
+    log_file: Path = typer.Option(
+        ...,
+        "--log-file",
+        help="Path to the failed GitHub Actions log text file.",
+    ),
+    workflow_name: str = typer.Option(
+        "Scheduled Workflow",
+        "--workflow-name",
+        help="Human-readable workflow name.",
+    ),
+    run_url: str = typer.Option(
+        "",
+        "--run-url",
+        help="Optional URL to the failing GitHub Actions run.",
+    ),
+    model: str = typer.Option(
+        "gemini-2.5-flash",
+        "--model",
+        help="Gemini model identifier.",
+    ),
+    max_lines: int = typer.Option(
+        150,
+        "--max-lines",
+        min=1,
+        help="Maximum trailing log lines to send.",
+    ),
+    out: Path | None = typer.Option(
+        None,
+        "--out",
+        help="Optional Markdown output file path (defaults to stdout).",
+    ),
+) -> None:
+    """Generate a concise Gemini root-cause triage summary for a failed CI log.
+
+    Args:
+        log_file: Path to the captured failed log output.
+        workflow_name: Display name of the failing workflow.
+        run_url: Optional URL linking to the failing workflow run.
+        model: Gemini model identifier (default ``gemini-2.5-flash``).
+        max_lines: Maximum trailing log lines sent to the API.
+        out: Optional output Markdown path.
+
+    Notes/Architectural Intent:
+        Backs the ``.github/actions/failure-triage`` composite action and always
+        fails open so triage issues never mask or alter the underlying CI status.
+    """
+    import sys
+
+    from hexaqual.utils.gemini_triage import triage_ci_failure
+
+    log_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.is_file() else ""
+    summary, _ok = triage_ci_failure(
+        log_text,
+        workflow_name=workflow_name,
+        run_url=run_url,
+        model=model,
+        max_lines=max_lines,
+    )
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(summary + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(summary + "\n")
+
+
 __all__ = [
     "workflows_app",
     "workflows_check",
     "workflows_test",
+    "workflows_triage",
 ]
