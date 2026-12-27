@@ -123,11 +123,14 @@ class HexaqueueClusterRunnerAdapter(_MutationJobMixin, _ClusterStreamingMixin, T
                 "Use HTTPS for remote cluster authentication."
             )
 
-    def _fetch_github_oidc_token(self) -> str | None:
+    def _fetch_github_oidc_token(self, *, force_refresh: bool = False) -> str | None:
         """Fetch a short-lived GitHub Actions OIDC JWT for submission attribution."""
-        cached = getattr(self, "_cached_github_oidc_token", None)
-        if isinstance(cached, str) and cached:
-            return cached
+        if force_refresh:
+            self._cached_github_oidc_token = None
+        else:
+            cached = getattr(self, "_cached_github_oidc_token", None)
+            if isinstance(cached, str) and cached:
+                return cached
         request_url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL", "").strip()
         request_token = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "").strip()
         if not request_url or not request_token:
@@ -157,7 +160,7 @@ class HexaqueueClusterRunnerAdapter(_MutationJobMixin, _ClusterStreamingMixin, T
             return None
         return None
 
-    def _get_headers(self) -> dict[str, str]:
+    def _get_headers(self, *, force_refresh_oidc: bool = False) -> dict[str, str]:
         """Construct HTTP request headers for Hexaqueue REST API."""
         headers = {
             "Content-Type": "application/json",
@@ -171,7 +174,7 @@ class HexaqueueClusterRunnerAdapter(_MutationJobMixin, _ClusterStreamingMixin, T
             admin_token = os.environ.get("HEXAQUEUE_ADMIN_TOKEN", "").strip()
             if admin_token:
                 headers["X-Hexaqueue-Admin-Token"] = admin_token
-        oidc_token = self._fetch_github_oidc_token()
+        oidc_token = self._fetch_github_oidc_token(force_refresh=force_refresh_oidc)
         if oidc_token:
             headers["X-Hexaqueue-GitHub-OIDC"] = oidc_token
         return headers
