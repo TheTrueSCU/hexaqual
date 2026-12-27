@@ -14,7 +14,11 @@ from pathlib import Path
 
 import typer
 
-from hexaqual.utils.test_slicing import DEFAULT_TEST_SLICES, plan_test_matrix
+from hexaqual.utils.test_slicing import (
+    DEFAULT_TEST_SLICES,
+    load_test_durations,
+    plan_test_matrix,
+)
 
 __all__ = [
     "test_app",
@@ -688,13 +692,18 @@ def test_plan(
         "--separator",
         help="Separator joining file paths in each slice's 'targets' field.",
     ),
+    durations: Path | None = typer.Option(
+        None,
+        "--durations",
+        help="Optional JSON ({path: seconds}) or pytest JUnit XML file for duration-weighted LPT packing.",
+    ),
     github_output: bool = typer.Option(
         False,
         "--github-output",
         help="Write 'matrix' and 'has_tests' to $GITHUB_OUTPUT when set.",
     ),
 ) -> None:
-    """Plan an AST-weighted LPT pytest matrix for GitHub Actions fan-out.
+    """Plan a duration- or AST-weighted LPT pytest matrix for GitHub Actions fan-out.
 
     Args:
         root: Test directory to scan recursively.
@@ -702,6 +711,7 @@ def test_plan(
         slices: Maximum number of parallel matrix shards.
         prefix: Name prefix for generated matrix entries.
         separator: Join separator for each slice's ``targets`` string.
+        durations: Optional JSON or JUnit XML durations file.
         github_output: Whether to append outputs to ``$GITHUB_OUTPUT``.
 
     Raises:
@@ -712,6 +722,7 @@ def test_plan(
         straight to a GitHub Actions ``strategy.matrix`` instead of a remote
         cluster, cutting sequential E2E/a11y runtime across parallel runners.
     """
+    duration_map = load_test_durations(durations) if durations is not None else None
     try:
         matrix_obj, has_tests = plan_test_matrix(
             root=root,
@@ -719,6 +730,7 @@ def test_plan(
             num_slices=slices,
             prefix=prefix,
             separator=separator,
+            durations=duration_map,
         )
     except ValueError as exc:
         raise typer.BadParameter(str(exc), param_hint="--slices") from exc

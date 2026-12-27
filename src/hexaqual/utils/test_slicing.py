@@ -1,15 +1,19 @@
 """LPT-balanced test-file slicing for GitHub Actions matrix fan-out.
 
 Notes/Architectural Intent:
-    Reuses ``hexaqual.utils.mutation_slicing.partition_targets_lpt`` so local
-    runs, cluster workers, and GitHub Actions matrix jobs share the exact same
-    Longest Processing Time (LPT) bin-packing algorithm without duplicating logic.
+    Reuses ``hexaqual.utils.lpt.partition_targets_lpt`` so local runs, cluster
+    workers, and GitHub Actions matrix jobs share the exact same Longest
+    Processing Time (LPT) bin-packing algorithm without duplicating logic.
+    Supports optional historical duration files (JSON ``{path: seconds}`` or
+    pytest JUnit XML) with AST test-count fallback for unknown/new files.
 """
 
 from __future__ import annotations
 
 import ast
-from collections.abc import Sequence
+import json
+import xml.etree.ElementTree as ET
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from hexaqual.utils.lpt import partition_targets_lpt
@@ -27,11 +31,6 @@ def estimate_test_file_weight(path: Path) -> int:
         Positive integer weight proportional to the number of ``test_*``
         functions and methods (falling back to ``max(1, line_count // 50)`` if
         parsing fails).
-
-    Notes/Architectural Intent:
-        Weighs by AST test-function count so large suites (e.g. cross-surface
-        matrices or multi-page accessibility scans) are spread across distinct
-        runners instead of piling onto one slow shard.
     """
     try:
         source = path.read_text(encoding="utf-8")
@@ -52,6 +51,80 @@ def estimate_test_file_weight(path: Path) -> int:
     return max(1, count)
 
 
+def _normalize_duration_key(raw: str) -> str:
+    """Normalize a duration entry key to a forward-slash relative path."""
+    cleaned = raw.replace("\\", "/").strip()
+    if cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    return cleaned
+
+
+def load_test_durations(path: Path) -> dict[str, float]:
+    """Load per-file pytest durations (seconds) from JSON or JUnit XML.
+
+    Args:
+        path: Path to either a JSON mapping ``{file_path: seconds}`` or a
+            pytest JUnit XML report (``--junitxml``).
+
+    Returns:
+        Mapping of normalized POSIX file paths to cumulative seconds. Returns
+        an empty dict when ``path`` does not exist or cannot be parsed.
+    """
+    if not path.is_file():
+        return {}
+    try:
+        raw_text = path.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+
+    if path.suffix.lower() == ".json":
+        try:
+            data = json.loads(raw_text)
+        except json.JSONDecodeError:
+            return {}
+        if not isinstance(data, dict):
+            return {}
+        result: dict[str, float] = {}
+        for k, v in data.items():
+            if isinstance(k, str) and isinstance(v, (int, float)) and not isinstance(v, bool):
+                result[_normalize_duration_key(k)] = max(0.0, float(v))
+        return result
+
+    try:
+        root = ET.fromstring(raw_text)  # noqa: S314
+    except ET.ParseError:
+        return {}
+
+    totals: dict[str, float] = {}
+    for case in root.iter("testcase"):
+        file_attr = case.attrib.get("file", "")
+        if not file_attr:
+            classname = case.attrib.get("classname", "")
+            file_attr = classname.split("::")[0].replace(".", "/") + ".py" if classname else ""
+        if not file_attr:
+            continue
+        try:
+            duration = max(0.0, float(case.attrib.get("time", "0") or "0"))
+        except ValueError:
+            duration = 0.0
+        key = _normalize_duration_key(file_attr)
+        totals[key] = totals.get(key, 0.0) + duration
+    return totals
+
+
+def _resolve_file_weight(path: Path, durations: Mapping[str, float] | None) -> int:
+    """Resolve integer LPT weight from measured durations or AST test count."""
+    if durations:
+        posix = _normalize_duration_key(path.as_posix())
+        for candidate in (posix, path.name):
+            if candidate in durations:
+                return max(1, round(durations[candidate] * 10))
+        for key, secs in durations.items():
+            if posix.endswith(key) or key.endswith(posix):
+                return max(1, round(secs * 10))
+    return estimate_test_file_weight(path)
+
+
 def plan_test_matrix(
     *,
     root: Path = Path("tests/e2e"),
@@ -60,6 +133,7 @@ def plan_test_matrix(
     num_slices: int = DEFAULT_TEST_SLICES,
     prefix: str = "e2e",
     separator: str = " ",
+    durations: Mapping[str, float] | None = None,
 ) -> tuple[dict[str, list[dict[str, str]]], bool]:
     """Partition pytest files into an LPT-balanced GitHub Actions matrix payload.
 
@@ -71,6 +145,8 @@ def plan_test_matrix(
         prefix: Slice name prefix (e.g. ``"e2e"`` -> ``"e2e-01"``).
         separator: Separator joining file paths in each slice's ``targets`` field
             (default ``" "`` for direct ``pytest ${{ matrix.targets }}`` use).
+        durations: Optional mapping of file paths (or basenames) to measured
+            wall-clock seconds. Falls back to AST test counts for unseen files.
 
     Returns:
         Tuple of ``(matrix_dict, has_tests)`` where ``matrix_dict`` has the
@@ -78,10 +154,6 @@ def plan_test_matrix(
 
     Raises:
         ValueError: If ``num_slices < 1``.
-
-    Notes/Architectural Intent:
-        Produces deterministic, balanced shards directly consumable by GitHub
-        Actions ``strategy.matrix`` without requiring a remote cluster.
     """
     if num_slices < 1:
         msg = f"num_slices must be >= 1, got {num_slices}."
@@ -99,7 +171,7 @@ def plan_test_matrix(
     if not discovered:
         return {"include": []}, False
 
-    weighted = [(estimate_test_file_weight(p), p.as_posix()) for p in discovered]
+    weighted = [(_resolve_file_weight(p, durations), p.as_posix()) for p in discovered]
     target_slices = min(num_slices, len(weighted))
     packed = partition_targets_lpt(
         weighted,
@@ -117,6 +189,7 @@ def plan_test_matrix(
 __all__ = [
     "DEFAULT_TEST_SLICES",
     "estimate_test_file_weight",
+    "load_test_durations",
     "partition_targets_lpt",
     "plan_test_matrix",
 ]
