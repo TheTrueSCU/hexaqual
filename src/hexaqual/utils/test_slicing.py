@@ -12,7 +12,7 @@ import ast
 from collections.abc import Sequence
 from pathlib import Path
 
-from hexaqual.utils.mutation_slicing import partition_targets_lpt
+from hexaqual.utils.lpt import partition_targets_lpt
 
 DEFAULT_TEST_SLICES = 4
 
@@ -117,5 +117,6 @@ def plan_test_matrix(
 __all__ = [
     "DEFAULT_TEST_SLICES",
     "estimate_test_file_weight",
+    "partition_targets_lpt",
     "plan_test_matrix",
 ]

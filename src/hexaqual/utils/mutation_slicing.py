@@ -10,11 +10,13 @@ Notes/Architectural Intent:
 from __future__ import annotations
 
 import ast
-import math
 import subprocess
 import tomllib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+
+from hexaqual.utils.lpt import pack_into_buckets as _pack_into_buckets
+from hexaqual.utils.lpt import partition_targets_lpt as _partition_targets_lpt
 
 DEFAULT_GREMLIN_MUTANT_TIMEOUT = 30
 DEFAULT_MAX_CLUSTER_SLICES = 16
@@ -245,20 +247,6 @@ def split_heavy_operator_group(
     return [paths for _w, paths in sub_slices]
 
 
-def _pack_into_buckets(
-    items: list[tuple[int, str]],
-    bucket_count: int,
-) -> list[tuple[int, list[str]]]:
-    """Pack sorted ``(weight, path)`` items into ``bucket_count`` LPT buckets."""
-    buckets: list[tuple[int, list[str]]] = [(0, []) for _ in range(bucket_count)]
-    for weight, target in items:
-        min_idx = min(range(bucket_count), key=lambda idx: buckets[idx][0])
-        cur_weight, cur_paths = buckets[min_idx]
-        cur_paths.append(target)
-        buckets[min_idx] = (cur_weight + weight, cur_paths)
-    return [(w, sorted(paths)) for w, paths in buckets if paths]
-
-
 def partition_targets_lpt(
     weighted_items: Sequence[tuple[int, str]],
     *,
@@ -272,50 +260,22 @@ def partition_targets_lpt(
         weighted_items: Sequence of ``(weight, target_path)`` tuples.
         min_slices: Minimum number of slices to produce (bounded by file count).
         max_slices: Upper bound on total slices produced.
-        max_slice_weight: Optional per-slice AST weight cap. When set, files
-            with ``weight >= max_slice_weight`` are isolated into solo slices
-            and remaining files expand dynamically to stay near the cap.
+        max_slice_weight: Optional per-slice AST weight cap.
 
     Returns:
         List of ``(total_weight, sorted_target_paths)`` tuples ordered
         heaviest-first (LPT dispatch order).
 
     Notes/Architectural Intent:
-        Isolating oversized files prevents extra files from piling onto dense
-        modules, while heaviest-first ordering schedules the slowest slice first.
+        Delegates to ``hexaqual.utils.lpt.partition_targets_lpt`` while
+        preserving mutation-specific defaults and backwards-compatible re-export.
     """
-    if not weighted_items:
-        return []
-
-    ordered = sorted(weighted_items, key=lambda item: (-item[0], item[1]))
-    clamped_max = max(1, max_slices)
-    clamped_min = min(max(1, min_slices), clamped_max, len(ordered))
-
-    if max_slice_weight is None or max_slice_weight <= 0:
-        packed = _pack_into_buckets(ordered, clamped_min)
-        packed.sort(key=lambda item: (-item[0], item[1][0]))
-        return packed
-
-    solo_limit = clamped_max - 1 if len(ordered) > clamped_max else clamped_max
-    solo: list[tuple[int, str]] = []
-    rest: list[tuple[int, str]] = []
-    for item in ordered:
-        if item[0] >= max_slice_weight and len(solo) < solo_limit:
-            solo.append(item)
-        else:
-            rest.append(item)
-
-    slices: list[tuple[int, list[str]]] = [(w, [p]) for w, p in solo]
-    if rest:
-        remaining_slots = max(1, clamped_max - len(solo))
-        rest_total = sum(w for w, _ in rest)
-        min_rest_buckets = max(1, clamped_min - len(solo))
-        needed_buckets = max(min_rest_buckets, math.ceil(rest_total / max_slice_weight))
-        bucket_count = min(len(rest), remaining_slots, needed_buckets)
-        slices.extend(_pack_into_buckets(rest, bucket_count))
-
-    slices.sort(key=lambda item: (-item[0], item[1][0]))
-    return slices
+    return _partition_targets_lpt(
+        weighted_items,
+        min_slices=min_slices,
+        max_slices=max_slices,
+        max_slice_weight=max_slice_weight,
+    )
 
 
 def _changed_files(base_ref: str) -> list[str]:
