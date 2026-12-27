@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.19.0 (2026-12-26)
+
+### Features
+* **LPT-Balanced Pytest Matrix Planning (`hexaqual test plan`, `#120`)**:
+  - Extracted domain-agnostic `pack_into_buckets()` and `partition_targets_lpt()` into `hexaqual.utils.lpt` and re-exported `partition_targets_lpt` from both `mutation_slicing.py` and `test_slicing.py`.
+  - Added `hexaqual.utils.test_slicing` (`estimate_test_file_weight()`, `plan_test_matrix()`) and CLI subcommand `hexaqual test plan` (`--root`, `--pattern`, `--slices`, `--prefix`, `--separator`, `--github-output`) to fan pytest suites (e.g. `tests/e2e`) across parallel GitHub Actions `strategy.matrix` runners.
+
 ## v0.18.0 (2026-12-26)
 
 ### Features
