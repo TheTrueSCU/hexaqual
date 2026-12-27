@@ -392,3 +392,23 @@ def test_test_benchmark_report_success(tmp_path: Path, monkeypatch: pytest.Monke
     content = summary_file.read_text(encoding="utf-8")
     assert "Performance Microbenchmark Report" in content
     assert "`test_perf_fast`" in content
+
+
+def test_test_durations_merge_cli(tmp_path: Path) -> None:
+    """Test test durations merge CLI writes sorted JSON durations."""
+    import json
+
+    junit_dir = tmp_path / "junit"
+    junit_dir.mkdir()
+    (junit_dir / "s1.xml").write_text(
+        '<testsuite><testcase file="tests/e2e/test_one.py" time="12.345"/></testsuite>',
+        encoding="utf-8",
+    )
+    out = tmp_path / "durations.json"
+    res = runner.invoke(
+        cli_test_app,
+        ["durations", "merge", "--junit-dir", str(junit_dir), "--out", str(out)],
+    )
+    assert res.exit_code == 0
+    payload = json.loads(res.stdout)
+    assert payload == {"tests/e2e/test_one.py": 12.35}

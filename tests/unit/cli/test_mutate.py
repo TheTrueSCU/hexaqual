@@ -238,3 +238,43 @@ def test_mutate_plan_stdout(tmp_path: Path) -> None:
     res = runner.invoke(mutate_app, ["plan", "--mode", "all", "--packages-root", str(packages)])
     assert res.exit_code == 0
     assert "has_affected=true" in res.stdout
+
+
+def test_mutate_plan_durations_flag(tmp_path: Path) -> None:
+    """Verify mutate plan forwards --durations into slice packing."""
+    import json
+
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    slow = src_dir / "slow.py"
+    fast1 = src_dir / "fast1.py"
+    fast2 = src_dir / "fast2.py"
+    slow.write_text("x = 1\n", encoding="utf-8")
+    fast1.write_text("def f(a, b):\n    return a + b > 0\n", encoding="utf-8")
+    fast2.write_text("def g(a, b):\n    return a - b < 0\n", encoding="utf-8")
+
+    durations_file = tmp_path / "durations.json"
+    durations_file.write_text(
+        json.dumps({"slow.py": 400.0, "fast1.py": 1.0, "fast2.py": 1.0}),
+        encoding="utf-8",
+    )
+    res = runner.invoke(
+        mutate_app,
+        [
+            "plan",
+            "--mode",
+            "slices",
+            "--root",
+            str(src_dir),
+            "--slices",
+            "2",
+            "--max-weight",
+            "0",
+            "--durations",
+            str(durations_file),
+        ],
+    )
+    assert res.exit_code == 0
+    matrix_line = next(line for line in res.stdout.splitlines() if line.startswith("matrix="))
+    parsed = json.loads(matrix_line.removeprefix("matrix="))
+    assert parsed["include"][0]["targets"] == str(slow)

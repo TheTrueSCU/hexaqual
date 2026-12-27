@@ -1,0 +1,75 @@
+name: "Hexaqual Test & Mutation Duration Cache Updater"
+description: "Downloads JUnit XML shard timing artifacts, merges them with the prior duration cache via 'hexaqual test durations merge', and saves the updated cache entry."
+
+inputs:
+  artifact-pattern:
+    description: "Glob pattern matching uploaded JUnit XML shard timing artifacts"
+    required: false
+    default: "e2e-junit-*"
+  junit-dir:
+    description: "Directory where downloaded JUnit XML reports are extracted"
+    required: false
+    default: ".cache/e2e-junit"
+  cache-prefix:
+    description: "GitHub Actions cache key prefix (combined with github.run_id on save)"
+    required: false
+    default: "e2e-durations-v1-"
+  output-path:
+    description: "Path to the merged JSON duration cache file"
+    required: false
+    default: ".cache/e2e-durations.json"
+  seed-file:
+    description: "Optional fallback seed JSON/XML file used when no prior cache entry exists"
+    required: false
+    default: ""
+  round:
+    description: "Decimal places to round merged durations to"
+    required: false
+    default: "2"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Download JUnit Timing Artifacts
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        pattern: ${{ inputs.artifact-pattern }}
+        path: ${{ inputs.junit-dir }}
+        merge-multiple: true
+
+    - name: Restore Previous Duration Cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.output-path }}
+        key: ${{ inputs.cache-prefix }}${{ github.run_id }}
+        restore-keys: |
+          ${{ inputs.cache-prefix }}
+
+    - name: Merge Durations from JUnit XML
+      shell: bash
+      env:
+        JUNIT_DIR: ${{ inputs.junit-dir }}
+        OUT_PATH: ${{ inputs.output-path }}
+        SEED_FILE: ${{ inputs.seed-file }}
+        ROUND_DECIMALS: ${{ inputs.round }}
+      run: |
+        ARGS=(
+          test durations merge
+          --junit-dir "$JUNIT_DIR"
+          --out "$OUT_PATH"
+          --round "$ROUND_DECIMALS"
+        )
+        if [ -n "$SEED_FILE" ]; then
+          ARGS+=(--seed "$SEED_FILE")
+        fi
+        if command -v hexaqual >/dev/null 2>&1; then
+          hexaqual "${ARGS[@]}"
+        else
+          uvx --from "${{ github.action_path }}/../../.." hexaqual "${ARGS[@]}"
+        fi
+
+    - name: Save Updated Duration Cache
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.output-path }}
+        key: ${{ inputs.cache-prefix }}${{ github.run_id }}

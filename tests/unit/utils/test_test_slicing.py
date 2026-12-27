@@ -136,3 +136,54 @@ class TestTestPlanCli:
         )
         assert res.exit_code == 0
         assert "has_tests=true" in res.stdout
+
+
+def test_merge_test_durations_and_cli(tmp_path: Path) -> None:
+    """Verify merge_test_durations merges seed/previous caches with JUnit XML reports."""
+    import json
+
+    from hexaqual.utils.test_slicing import merge_test_durations, resolve_duration_weight
+
+    seed = tmp_path / "seed.json"
+    seed.write_text(json.dumps({"test_a.py": 10.0, "test_b.py": 20.0}), encoding="utf-8")
+
+    junit_dir = tmp_path / "junit"
+    junit_dir.mkdir()
+    (junit_dir / "shard1.xml").write_text(
+        '<testsuite><testcase file="test_a.py" time="42.126"/>'
+        '<testcase file="test_c.py" time="5.5"/></testsuite>',
+        encoding="utf-8",
+    )
+    out = tmp_path / "cache" / "durations.json"
+
+    merged = merge_test_durations(out, junit_dir=junit_dir, seed_path=seed, decimals=2)
+    keys = list(merged.keys())
+    assert keys == ["test_a.py", "test_b.py", "test_c.py"]
+    assert merged["test_a.py"] == 42.13
+    assert merged["test_b.py"] == 20.0
+    assert merged["test_c.py"] == 5.5
+    assert out.is_file()
+
+    # Subsequent merge reads existing output instead of seed
+    extra_xml = tmp_path / "extra.xml"
+    extra_xml.write_text(
+        '<testsuite><testcase file="test_c.py" time="99.0"/></testsuite>',
+        encoding="utf-8",
+    )
+    updated = merge_test_durations(out, inputs=[extra_xml], seed_path=seed, decimals=1)
+    assert list(updated.keys()) == ["test_c.py", "test_a.py", "test_b.py"]
+    assert updated["test_c.py"] == 99.0
+
+    matched = resolve_duration_weight(Path("tests/e2e/test_c.py"), updated, fallback=1)
+    assert matched == 990
+    fallback = resolve_duration_weight(Path("tests/e2e/unknown.py"), updated, fallback=7)
+    assert fallback == 7
+
+    runner = CliRunner()
+    res = runner.invoke(
+        test_app,
+        ["durations", "merge", "--out", str(out), "--junit-dir", str(junit_dir), "--round", "2"],
+    )
+    assert res.exit_code == 0
+    parsed = json.loads(res.stdout)
+    assert parsed["test_a.py"] == 42.13

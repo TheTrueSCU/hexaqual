@@ -35,6 +35,7 @@ from hexaqual.utils.mutation_slicing import (
     DEFAULT_NUM_SLICES,
     plan_mutation_matrix,
 )
+from hexaqual.utils.test_slicing import load_test_durations
 
 __all__ = [
     "mutate_app",
@@ -356,13 +357,18 @@ def mutate_plan(
         "--max-weight",
         help="Per-slice AST mutation weight cap (0 disables dynamic capping).",
     ),
+    durations: Path | None = typer.Option(
+        None,
+        "--durations",
+        help="Optional JSON ({path: seconds}) or JUnit XML file for duration-weighted LPT packing.",
+    ),
     github_output: bool = typer.Option(
         False,
         "--github-output",
         help="Write 'matrix' and 'has_affected' to $GITHUB_OUTPUT when set.",
     ),
 ) -> None:
-    """Plan an AST-weighted, capacity-capped LPT mutation testing matrix.
+    """Plan an AST- or duration-weighted, capacity-capped LPT mutation matrix.
 
     Args:
         mode: Planning mode ('affected', 'all', 'slices', or 'changed-slices').
@@ -371,6 +377,7 @@ def mutate_plan(
         root: Source directory for single-package slice modes.
         slices: Maximum number of parallel slices.
         max_weight: Per-slice AST weight cap (0 disables dynamic capping).
+        durations: Optional JSON or JUnit XML durations file.
         github_output: Whether to append outputs to ``$GITHUB_OUTPUT``.
 
     Raises:
@@ -379,8 +386,9 @@ def mutate_plan(
     Notes/Architectural Intent:
         Single CLI entrypoint consumed both locally for debugging and by the
         ``.github/actions/mutate-plan`` composite action so CI and cluster
-        runners share the exact same AST-weighted LPT slicer.
+        runners share the exact same LPT slicer.
     """
+    duration_map = load_test_durations(durations) if durations is not None else None
     try:
         matrix_obj, has_affected = plan_mutation_matrix(
             mode,
@@ -389,6 +397,7 @@ def mutate_plan(
             root=root,
             num_slices=slices,
             max_slice_weight=max_weight if max_weight > 0 else None,
+            durations=duration_map,
         )
     except ValueError as exc:
         raise typer.BadParameter(str(exc), param_hint="--mode") from exc
