@@ -165,6 +165,11 @@ def triage_ci_failure(
         with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:  # noqa: S310
             raw = resp.read().decode("utf-8")
         payload = json.loads(raw)
+    except urllib.error.HTTPError as exc:
+        return (
+            f"_Gemini triage unavailable (HTTP {exc.code}: {exc.reason})._",
+            False,
+        )
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
         return (
             f"_Gemini triage unavailable ({type(exc).__name__})._",
