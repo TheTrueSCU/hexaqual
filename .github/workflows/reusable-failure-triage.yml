@@ -1,0 +1,77 @@
+name: Reusable CI Failure Triage
+
+on:
+  workflow_call:
+    inputs:
+      run-id:
+        description: "GitHub Actions run ID whose failed logs should be triaged"
+        required: true
+        type: string
+      workflow-name:
+        description: "Display name of the failing workflow"
+        required: false
+        type: string
+        default: "Scheduled Workflow"
+      model:
+        description: "Gemini model identifier"
+        required: false
+        type: string
+        default: "gemini-3.8-flash"
+      max-lines:
+        description: "Maximum trailing failed log lines sent to Gemini"
+        required: false
+        type: string
+        default: "150"
+      issue-title:
+        description: "Title of the single rolling GitHub issue to create or comment on"
+        required: false
+        type: string
+        default: "Automated Scheduled CI Triage"
+      post-issue:
+        description: "Whether to post the triage summary to the rolling issue ('true' / 'false')"
+        required: false
+        type: string
+        default: "true"
+      hexaqual-ref:
+        description: "Git ref or commit SHA of TheTrueSCU/hexaqual to check out for the failure-triage action"
+        required: false
+        type: string
+        default: "main"
+    secrets:
+      GEMINI_API_KEY:
+        description: "Gemini API key (never expose on untrusted forks)"
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+jobs:
+  triage:
+    name: Gemini Failure Triage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Hexaqual Triage Action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: TheTrueSCU/hexaqual
+          ref: ${{ inputs.hexaqual-ref }}
+          path: .hexaqual-triage
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Triage Failed Scheduled Run
+        uses: ./.hexaqual-triage/.github/actions/failure-triage
+        with:
+          run-id: ${{ inputs.run-id }}
+          workflow-name: ${{ inputs.workflow-name }}
+          model: ${{ inputs.model }}
+          max-lines: ${{ inputs.max-lines }}
+          issue-title: ${{ inputs.issue-title }}
+          post-issue: ${{ inputs.post-issue }}
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}

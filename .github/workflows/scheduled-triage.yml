@@ -22,8 +22,8 @@ on:
         type: string
 
 permissions:
-  contents: read
   actions: read
+  contents: read
   issues: write
 
 jobs:
@@ -34,22 +34,10 @@ jobs:
        github.event.workflow_run.conclusion == 'failure' &&
        github.event.workflow_run.event == 'schedule') ||
       github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-
-      - name: Triage Failed Scheduled Run
-        uses: ./.github/actions/failure-triage
-        with:
-          run-id: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
-          workflow-name: ${{ github.event_name == 'workflow_dispatch' && inputs.workflow_name || github.event.workflow_run.name }}
-          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+    uses: ./.github/workflows/reusable-failure-triage.yml
+    with:
+      run-id: ${{ format('{0}', github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id) }}
+      workflow-name: ${{ github.event_name == 'workflow_dispatch' && inputs.workflow_name || github.event.workflow_run.name }}
+      hexaqual-ref: ${{ github.sha }}
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
