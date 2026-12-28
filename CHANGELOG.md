@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v0.20.2 (2026-12-27)
+
+### Fixes
+* **Reusable Workflow `--summary` Flag (`#134`)**:
+  - Replaced invalid `--step-summary` with `--summary` in `.github/workflows/prowler_posture.yml` and `.github/workflows/mutation_scheduled.yml` (root cause surfaced by Gemini 3.8 Flash triage on `hexaqueue#453`).
+* **Gemini Triage Log Excerpting (`#134`)**:
+  - Fixed `extract_log_tail()` so `[key failure lines]` remain intact and only `[log tail]` is trimmed to fit `max_chars` when trailing coverage tables exceed 12K characters.
+
 ## v0.20.1 (2026-12-27)
 
 ### Fixes
