@@ -1,5 +1,5 @@
 name: "Hexaqual Gemini Failure Triage"
-description: "Summarizes failed unattended/scheduled GitHub Actions logs with Gemini 2.5 Flash and optionally updates a single rolling triage issue."
+description: "Summarizes failed unattended/scheduled GitHub Actions logs with Gemini (configurable via the model input) and optionally updates a single rolling triage issue."
 
 inputs:
   run-id:
