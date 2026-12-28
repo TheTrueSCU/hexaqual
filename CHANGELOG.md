@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## v0.21.0 (2026-12-27)
+
+### Features
+* **Weekly Diff-Scoped Gemini Test-Gap Audit (`#136`)**:
+  - Added pure-stdlib `src/hexaqual/utils/test_gap_audit.py` (`trim_diff()`, `build_test_gap_prompt()`, `audit_diff_test_gaps()`, `main()`) reporting Atheris, Hypothesis, and edge-case/concurrency gaps for bounded Python source diffs.
+  - Added `.github/actions/test-gap-audit` (`entrypoint.py` + `action.yml`) and `.github/workflows/test-gap-audit.yml` (Mondays 06:30 UTC + `workflow_dispatch`) with fast-exit when `GEMINI_API_KEY` is unset, `HEAD` matches the last successful audit run, or no non-test Python source files changed. Posts to a single rolling open issue (`Automated Weekly Test-Gap Audit`).
+* **Weekly ADR & Docstring Drift Audit (`#137`)**:
+  - Added pure-stdlib `src/hexaqual/utils/adr_drift_audit.py`, `.github/actions/adr-drift-audit`, and `.github/workflows/adr-drift-audit.yml` (Mondays 07:00 UTC + `workflow_dispatch`) with previous-run `headSha` and empty-diff fast-exit, posting to a single rolling open issue (`Automated Weekly ADR & Docstring Drift Audit`).
+* **Reusable Failure Triage Workflow (`#137`, closes `#127`)**:
+  - Added `.github/workflows/reusable-failure-triage.yml` (`on: workflow_call`, default `gemini-3.8-flash`, explicit `hexaqual-ref` input, bare-Python without `setup-uv`) and aligned `.github/workflows/scheduled-triage.yml` to delegate directly to it.
+* **Model-Agnostic Action Descriptions (`#136`)**:
+  - Replaced hardcoded Gemini version strings in `.github/actions/failure-triage/action.yml` and `.github/actions/test-gap-audit/action.yml` descriptions with references to the `model` input.
+
 ## v0.20.2 (2026-12-27)
 
 ### Fixes
