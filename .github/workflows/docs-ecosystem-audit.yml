@@ -1,0 +1,44 @@
+name: Scheduled Cross-Repo Docs Ecosystem Audit
+
+on:
+  schedule:
+    - cron: "0 8 1 * *"  # 08:00 UTC on the 1st of each month
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    name: Gemini Cross-Repo Docs Ecosystem Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout hexaqual
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: ecosystem/hexaqual
+
+      - name: Checkout hexaflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: TheTrueSCU/hexaflow
+          path: ecosystem/hexaflow
+
+      - name: Checkout hexastack
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: TheTrueSCU/hexastack
+          path: ecosystem/hexastack
+
+      - name: Checkout hexaqueue
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: TheTrueSCU/hexaqueue
+          path: ecosystem/hexaqueue
+
+      - name: Run Cross-Repo Docs Ecosystem Audit
+        uses: ./ecosystem/hexaqual/.github/actions/docs-ecosystem-audit
+        with:
+          repos-root: ecosystem
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
