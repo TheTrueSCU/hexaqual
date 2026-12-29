@@ -128,3 +128,66 @@ def test_save_page_video_paths(tmp_path: Path) -> None:
     page_fallback = SimpleNamespace(video=SimpleNamespace(path=lambda: str(raw)))
     assert save_page_video(page_fallback, target_copy) == target_copy
     assert target_copy.read_bytes() == b"raw-bytes"
+
+
+def test_format_vtt_time_property_invariants() -> None:
+    """Verify format_vtt_time maintains HH:MM:SS.mmm alignment across arbitrary floats."""
+    import re
+
+    from hypothesis import given, settings
+    from hypothesis import strategies as st
+
+    pattern = re.compile(r"^\d{2,}:\d{2}:\d{2}\.\d{3}$")
+
+    @given(seconds=st.floats(min_value=-1e6, max_value=1e7, allow_nan=False, allow_infinity=False))
+    @settings(max_examples=100, deadline=None)
+    def _check(seconds: float) -> None:
+        formatted = format_vtt_time(seconds)
+        assert pattern.match(formatted) is not None
+        hh, mm, rest = formatted.split(":")
+        ss, mmm = rest.split(".")
+        assert 0 <= int(mm) < 60
+        assert 0 <= int(ss) < 60
+        assert 0 <= int(mmm) < 1000
+        if seconds <= 0.0:
+            assert formatted == "00:00:00.000"
+        _ = hh
+
+    _check()
+    # Explicit millisecond rollover boundary
+    assert format_vtt_time(0.9995) == "00:00:01.000"
+    assert format_vtt_time(3599.9999) == "01:00:00.000"
+
+
+def test_run_typer_command_in_loop_propagates_exception() -> None:
+    """Verify run_typer_command propagates runner exceptions cleanly from worker thread."""
+    from unittest.mock import MagicMock
+
+    import pytest
+
+    runner = MagicMock(spec=CliRunner)
+    runner.invoke.side_effect = RuntimeError("worker boom")
+    app = typer.Typer()
+
+    async def invoke_failing() -> None:
+        run_typer_command(runner, app, ["fail"])
+
+    with pytest.raises(RuntimeError, match="worker boom"):
+        asyncio.run(invoke_failing())
+
+
+def test_atomic_write_text_propagates_replace_failure(tmp_path: Path, monkeypatch) -> None:
+    """Verify atomic_write_text raises OSError when replace() fails without corrupting destination."""
+    import pytest
+
+    dest = tmp_path / "keep.vtt"
+    dest.write_text("original", encoding="utf-8")
+
+    def _fail_replace(self: Path, target: Path) -> Path:
+        raise OSError("EXDEV cross-device link")
+
+    monkeypatch.setattr(Path, "replace", _fail_replace)
+    with pytest.raises(OSError, match="EXDEV"):
+        atomic_write_text(dest, "updated")
+
+    assert dest.read_text(encoding="utf-8") == "original"

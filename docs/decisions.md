@@ -19,6 +19,8 @@
 | [**ADR-007**](#adr-007-auto-detecting-polyglot-iac-quality-misconfiguration-gates) | Auto-Detecting Polyglot IaC Quality & Misconfiguration Gates | 2026-11-26 (`v0.13.0`) | **Accepted** | Zero-I/O domain IaC models; graceful skip on missing assets/optional binaries unless `--strict`; offline `tofu validate`. |
 | [**ADR-008**](#adr-008-modularity-ceiling-800-lines-ast-domainports-any-free-gate) | Modularity Ceiling (`<= 800` Lines) & AST `domain`/`ports` `Any`-Free Gate | 2026-12-18 (`v0.15.0`) | **Accepted** | `hexaqual-modularity.md` (`<= 800` lines) and `hexaqual statements check-any` / `hexaqual-domain-any` disallow bare `Any` in `domain/` and `ports/`. |
 | [**ADR-009**](#adr-009-cloud-security-posture-scanning-via-prowler-ocsf) | Cloud Security Posture Scanning via Prowler & OCSF | 2026-12-18 (`v0.15.0`) | **Accepted** | `hexaqual iac posture` and reusable `prowler_posture.yml` parse OCSF JSON findings through hexagonal IaC ports. |
+| [**ADR-010**](#adr-010-distributed-cluster-execution-mutation-slicing) | Distributed Cluster Execution & Mutation Slicing | 2026-12-28 (`v0.21.0`) | **Accepted** | `HexaqueueClusterRunnerAdapter` uses LPT operator slicing, GitHub OIDC auth, and fail-closed HTTP 401 retry fallback to polling. |
+| [**ADR-011**](#adr-011-pep-562-lazy-attribute-exports-for-test-coverage-hygiene) | PEP 562 Lazy Attribute Exports for Test-Coverage Hygiene | 2026-12-28 (`v0.21.0`) | **Accepted** | Optional/heavy testing modules export symbols lazily via `__getattr__` to avoid premature imports during `pytest-cov` initialization. |
 
 ---
 
@@ -196,3 +198,41 @@
   - *Ad-hoc Prowler shell scripts per repository*: Rejected due to duplicated OCSF parsing and inconsistent severity normalization.
 - **Enforcement Mechanism**:
   - `uv run hexaqual iac posture`, reusable `prowler_posture.yml`, and mirrored unit tests for the OCSF parser and Prowler runner.
+
+---
+
+### ADR-010: Distributed Cluster Execution & Mutation Slicing
+
+- **Date & Milestone**: 2026-12-28 (`v0.21.0`)
+- **Status**: Accepted
+- **Context & Problem Statement**:
+  Executing mutation testing (`pytest-gremlins`, `mutmut`) and large test suites serially on GitHub-hosted runners exhausts job timeouts and lacks cryptographic runner authentication when offloading work to a remote `hexaqueue` cluster.
+- **Decision**:
+  Implement `HexaqueueClusterRunnerAdapter` (`src/hexaqual/adapters/runners/hexaqueue_cluster/`) with:
+  1. **LPT Operator & File Sharding**: `partition_operators_lpt` and `split_heavy_operator_group` partition target files and mutation operators across worker slots so every file appears exactly once per operator shard.
+  2. **GitHub Actions OIDC Authentication**: Short-lived OIDC JWTs fetched via `ACTIONS_ID_TOKEN_REQUEST_URL` authenticate run submissions and async callback registrations.
+  3. **Fail-Closed Polling Fallback**: Async callback registration retries once on HTTP 401 with a refreshed OIDC token and falls back cleanly to synchronous polling if the second attempt also fails.
+- **The Invariant ("The Why")**:
+  Sharding must preserve full file/operator coverage with zero dropped or duplicated mutations, and remote auth failures must fail closed without entering retry loops.
+- **Alternatives Considered & Rejected**:
+  - *Static single-worker mutation runs*: Rejected due to multi-hour CI latencies.
+  - *Unauthenticated shared static API keys*: Rejected in favor of short-lived OIDC JWTs.
+- **Enforcement Mechanism**:
+  - Unit and property tests in `tests/unit/adapters/runners/hexaqueue_cluster/` (`test_adapter.py`, `test_mutation.py`, `test_streaming.py`).
+
+---
+
+### ADR-011: PEP 562 Lazy Attribute Exports for Test-Coverage Hygiene
+
+- **Date & Milestone**: 2026-12-28 (`v0.21.0`)
+- **Status**: Accepted
+- **Context & Problem Statement**:
+  Eagerly re-exporting optional or heavy submodules (such as Playwright-backed narrators) inside package `__init__.py` files triggers premature imports during `pytest-cov` initialization and forces unnecessary optional dependency checks when only lightweight helpers are needed.
+- **Decision**:
+  Standardize on PEP 562 module-level `__getattr__` lazy exports (`src/hexaqual/utils/lazy_exports.py`, `src/hexaqual/adapters/testing/__init__.py`) that resolve public symbols on demand and raise `AttributeError` for unknown names.
+- **The Invariant ("The Why")**:
+  Importing a lightweight helper from a package must not eagerly import heavy or optional sibling modules.
+- **Alternatives Considered & Rejected**:
+  - *Function-local imports duplicated across call sites*: Rejected because it breaks top-level package API discoverability and `dir()` / `__all__` consistency.
+- **Enforcement Mechanism**:
+  - Lazy export unit test `test_testing_package_lazy_exports` in `tests/unit/adapters/testing/test_common.py`.
