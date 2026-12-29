@@ -106,3 +106,11 @@ uv run hexaqual sanity -a --skip-tests
 - [CI/CD & GitHub Actions](ci-cd-integration.md) — Automated PR quality gates, reproducible builds, and OpenSSF Gold workflows.
 - [Architecture Decisions (ADRs)](decisions.md) — Foundational architectural choices, invariants, and enforcement gates.
 - [Ecosystem Architecture](ecosystem.md) — Canonical Four Pillars topology across `hexastack`, `hexaqueue`, `hexaflow`, and `hexaqual`.
+
+---
+
+## 🌐 Used Across the Hexa Ecosystem
+
+- [**hexastack**](https://github.com/TheTrueSCU/hexastack) — Hexagonal architecture & CQRS foundation packages governed by `hexaqual` CI gates.
+- [**hexaflow**](https://github.com/TheTrueSCU/hexaflow) — Zero-daemon in-process workflow DAG engine consuming `hexaqual` pre-commit, audit, and triage workflows.
+- [**hexaqueue**](https://github.com/TheTrueSCU/hexaqueue) — Distributed HPC batch scheduler running `hexaqual` mutation offloading, E2E duration caches, and security posture audits.

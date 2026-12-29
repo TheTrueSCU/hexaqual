@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: TheTrueSCU/hexaqual@7cf620ad2e1f82f7d1aa115fe76b502679108530 # v0.15.0
+      - uses: TheTrueSCU/hexaqual@9b19b74c8944a3a9d21475f3fa6f43a320a146a8 # v0.21.0
         with:
           mode: pre-commit          # 'pre-commit', 'sanity', or 'setup'
           python-version: "3.13"
