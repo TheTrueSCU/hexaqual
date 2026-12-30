@@ -172,6 +172,16 @@ def hooks_run(
         "--skip",
         help="Check name(s) to skip (repeatable).",
     ),
+    summary_file: Path | None = typer.Option(
+        None,
+        "--summary-file",
+        help="Optional Markdown file path to append results (defaults to $GITHUB_STEP_SUMMARY).",
+    ),
+    summary: bool = typer.Option(
+        True,
+        "--summary/--no-summary",
+        help="Append Markdown table to --summary-file or $GITHUB_STEP_SUMMARY when set.",
+    ),
     files: list[str] | None = typer.Argument(
         None,
         help="Optional changed file paths used to filter checks.",
@@ -182,20 +192,25 @@ def hooks_run(
     Args:
         stage: Lifecycle stage ('pre-commit' or 'pre-push').
         skip: Optional list of check names to skip.
+        summary_file: Optional explicit path for Markdown step summary output.
+        summary: Whether to emit Markdown summary when destination is configured.
         files: Optional changed file paths passed by pre-commit/prek.
 
     Raises:
         typer.Exit: With exit code 2 for invalid stage or 1 if any check fails.
 
     Notes/Architectural Intent:
-        Umbrella entrypoint avoiding repeated ``uv run hexaqual`` startup cost
-        while leaving all individual hook IDs intact.
+        Umbrella entrypoint powered by a ``hexaflow.Workflow`` DAG (#148),
+        avoiding repeated ``uv run hexaqual`` startup cost while leaving all
+        individual hook IDs intact.
     """
     try:
         exit_code = run_stage_hooks(
             stage=stage,
             files=files or [],
             skip=skip or [],
+            summary_path=summary_file,
+            write_summary=summary,
         )
     except ValueError as err:
         typer.secho(str(err), fg=typer.colors.RED)

@@ -1102,25 +1102,38 @@ Usage: hexaqual hooks run [OPTIONS] [files]...
  Args:
      stage: Lifecycle stage ('pre-commit' or 'pre-push').
      skip: Optional list of check names to skip.
+     summary_file: Optional explicit path for Markdown step summary output.
+     summary: Whether to emit Markdown summary when destination is configured.
      files: Optional changed file paths passed by pre-commit/prek.
 
  Raises:
      typer.Exit: With exit code 2 for invalid stage or 1 if any check fails.
 
  Notes/Architectural Intent:
-     Umbrella entrypoint avoiding repeated ``uv run hexaqual`` startup cost
-     while leaving all individual hook IDs intact.
+     Umbrella entrypoint powered by a ``hexaflow.Workflow`` DAG (#148),
+     avoiding repeated ``uv run hexaqual`` startup cost while leaving all
+     individual hook IDs intact.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
 │   files...      <list[str]>  Optional changed file paths used to filter      │
 │                              checks.                                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --stage  -s      <str>        Hook lifecycle stage to run ('pre-commit' or   │
-│                               'pre-push').                                   │
-│                               [default: pre-commit]                          │
-│ --skip           <list[str]>  Check name(s) to skip (repeatable).            │
-│ --help           <bool>       Show this message and exit.                    │
+│ --stage         -s                  <str>        Hook lifecycle stage to run │
+│                                                  ('pre-commit' or            │
+│                                                  'pre-push').                │
+│                                                  [default: pre-commit]       │
+│ --skip                              <list[str]>  Check name(s) to skip       │
+│                                                  (repeatable).               │
+│ --summary-file                      <path>       Optional Markdown file path │
+│                                                  to append results (defaults │
+│                                                  to $GITHUB_STEP_SUMMARY).   │
+│ --summary           --no-summary    <bool>       Append Markdown table to    │
+│                                                  --summary-file or           │
+│                                                  $GITHUB_STEP_SUMMARY when   │
+│                                                  set.                        │
+│                                                  [default: summary]          │
+│ --help                              <bool>       Show this message and exit. │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
