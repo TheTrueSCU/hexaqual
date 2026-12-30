@@ -11,6 +11,15 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from hexaflow import (
+    ExecutionPool,
+    InMemoryStateStore,
+    StageExecutionMode,
+    StepContext,
+    TriggerRule,
+    Workflow,
+)
+
 from hexaqual.domain.iac import (
     DiscoverIacAssetsCommand,
     IacAssetInventory,
@@ -157,6 +166,63 @@ class RunIacAuditHandler:
             ),
         }
 
+    def _execute_tools_workflow(
+        self,
+        active_tools: tuple[IacToolName, ...],
+        dispatch: dict[IacToolName, Callable[[], IacToolResult]],
+        *,
+        fix: bool,
+    ) -> tuple[IacToolResult, ...]:
+        """Execute active IaC tools via a ``hexaflow.Workflow`` DAG.
+
+        Args:
+            active_tools: Canonical ordered IaC tools to run.
+            dispatch: Bound per-tool callables returning ``IacToolResult``.
+            fix: When ``True``, executes sequentially so autofixes do not race.
+
+        Returns:
+            Tuple of ``IacToolResult`` ordered to match ``active_tools``.
+
+        Notes/Architectural Intent:
+            Uses ``StageExecutionMode.CONCURRENT_ALL`` with
+            ``ExecutionPool.THREAD`` for read-only audits so independent tools
+            (``tofu``, ``tflint``, ``trivy``, ``checkov``, ``hadolint``,
+            ``shellcheck``) fan out in parallel (#151).
+        """
+        if not active_tools:
+            return ()
+
+        stage_mode = StageExecutionMode.SEQUENTIAL if fix else StageExecutionMode.CONCURRENT_ALL
+        collected: dict[IacToolName, IacToolResult] = {}
+
+        with Workflow("iac-audit", state_store=InMemoryStateStore()) as wf:
+            wf.stage("iac_tools", execution_mode=stage_mode)
+            for tool in active_tools:
+                runner = dispatch[tool]
+
+                def _make_step(
+                    _tool: IacToolName,
+                    _runner: Callable[[], IacToolResult],
+                ) -> Callable[[StepContext], IacToolResult]:
+                    def _step(ctx: StepContext) -> IacToolResult:
+                        _ = ctx
+                        result = _runner()
+                        collected[_tool] = result
+                        return result
+
+                    return _step
+
+                wf.step(
+                    name=tool.value,
+                    stage="iac_tools",
+                    pool=ExecutionPool.THREAD,
+                    trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED,
+                )(_make_step(tool, runner))
+
+            wf.run()
+
+        return tuple(collected[tool] for tool in active_tools if tool in collected)
+
     def handle(self, command: RunIacAuditCommand) -> IacAuditReport:
         """Execute auto-detecting IaC quality and misconfiguration gates.
 
@@ -172,7 +238,11 @@ class RunIacAuditHandler:
         dispatch = self._build_dispatch_table(command, inventory, scan_paths)
         active_tools = self._select_tools(command)
 
-        results = tuple(dispatch[tool]() for tool in active_tools)
+        results = self._execute_tools_workflow(
+            active_tools,
+            dispatch,
+            fix=command.fix,
+        )
         total_duration = time.perf_counter() - start
         exit_code = 1 if any(r.status == IacCheckStatus.FAIL for r in results) else 0
 
