@@ -11,13 +11,13 @@ from pathlib import Path
 
 import typer
 
-from hexaqual.adapters.hooks.runner import run_stage_hooks
 from hexaqual.adapters.hooks.service import (
     check_hooks_command,
     install_hooks_command,
     uninstall_hooks_command,
     validate_commit_msg_command,
 )
+from hexaqual.cli.hooks_runner import run_stage_hooks
 from hexaqual.domain.hooks import HookInstallMode
 
 __all__ = [

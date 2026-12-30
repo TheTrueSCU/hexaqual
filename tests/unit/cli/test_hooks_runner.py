@@ -1,11 +1,11 @@
-"""Unit tests for hexaqual.adapters.hooks.runner."""
+"""Unit tests for hexaqual.cli.hooks_runner."""
 
 from __future__ import annotations
 
 import pytest
 from rich.console import Console
 
-from hexaqual.adapters.hooks.runner import (
+from hexaqual.cli.hooks_runner import (
     HookCheckSpec,
     filter_checks_for_files,
     get_stage_checks,

@@ -41,8 +41,8 @@ jobs:
       - name: Audit dependencies (pip-audit)
         run: uv run pip-audit --local
 
-      - name: Run Pre-Commit Quality Checks
-        run: uv run pre-commit run --all-files
+      - name: Run Pre-Commit Quality Checks (prek)
+        run: uvx prek run --all-files
 
   # =========================================================================
   # Stage 2: Unit / Integration Tests & Code Coverage
