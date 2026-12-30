@@ -155,6 +155,7 @@
   language: system
   stages: [pre-commit]
   pass_filenames: true
+  require_serial: true
 
 - id: hexaqual-pre-push-all
   name: hexaqual umbrella pre-push checks
