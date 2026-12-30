@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## v0.22.0 (2026-12-30)
+
+### Features
+* **Single-Process Umbrella Hooks & `prek` Dogfooding (`#149`, `#150`)**:
+  - Added opt-in `hexaqual-pre-commit-all` and `hexaqual-pre-push-all` umbrella hooks in `.pre-commit-hooks.yaml` backed by `hexaqual hooks run --stage pre-commit|pre-push [--skip ...] [FILES...]` (all existing individual hook IDs remain unchanged).
+  - Unwrapped Typer `OptionInfo`/`ArgumentInfo` defaults via `inspect.signature()`, moved runner to `src/hexaqual/cli/hooks_runner.py` for clean hexagonal boundaries, added `require_serial: true` on `hexaqual-pre-commit-all`, and adopted `uvx prek run --all-files` in `ci.yml` and `release.yml`.
+* **`hexaflow` DAG Umbrella Runner & `$GITHUB_STEP_SUMMARY` (`#153`, closes `#148`; `#156`)**:
+  - Promoted `hooks_runner.py` to a native `hexaflow.Workflow` DAG (`build_stage_workflow()` with `InMemoryStateStore()`, `TriggerRule.ALL_SUCCESS_OR_SKIPPED`, and `pool=ExecutionPool.THREAD`).
+  - Added `format_markdown_summary()`, `write_step_summary()`, and `--summary/--no-summary` + `--summary-file` flags on `hexaqual hooks run` (auto-appends to `$GITHUB_STEP_SUMMARY` when set).
+  - Kept `test_hooks_runner.py` hermetic from `$GITHUB_STEP_SUMMARY` (`#156`).
+* **Canonical Sanity Pipeline DAG Spec (`#154`, closes `#152`)**:
+  - Extracted `src/hexaqual/domain/sanity_dag.py` (`SANITY_PIPELINE_STEPS`) shared between `cli/check.py` (`WorkflowCliBinder`) and `infra/handlers/governance/sanity.py`, and set `state_store=InMemoryStateStore()` on `sanity_template` to eliminate SQLite WAL lock errors under `pytest-xdist`.
+* **Concurrent `hexaflow` DAG for IaC Audits (`#155`, refs `#151`)**:
+  - Converted `RunIacAuditHandler` in `src/hexaqual/infra/handlers/iac.py` to run independent IaC tools concurrently via `StageExecutionMode.CONCURRENT_ALL` + `ExecutionPool.THREAD` (`SEQUENTIAL` when `fix=True`).
+* **Cross-Repo Docs Ecosystem Audit (`#144`)**:
+  - Added scheduled cross-repo docs ecosystem audit action and workflow (`#143`).
+
+### Fixes
+* **Auditor Test-Gap & ADR Drift Fixes (`#146`)**:
+  - Addressed weekly test-gap and ADR drift findings (`#141`, `#142`).
+
 ## v0.21.0 (2026-12-27)
 
 ### Features
