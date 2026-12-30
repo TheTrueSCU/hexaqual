@@ -148,16 +148,15 @@ Hexaqual distributes reusable hooks via GitHub:
 ```yaml
 repos:
   - repo: https://github.com/TheTrueSCU/hexaqual
-    rev: v0.13.1
+    rev: v0.22.0
     hooks:
-      - id: hexaqual-sanity        # Fast static sanity gate (Ruff, Ty, complexipy, etc.)
-      - id: hexaqual-architecture  # Verify test_hexagonal_boundaries.py suites
-      - id: hexaqual-agents        # Verify .agents/ assets match installed hexaqual
-      - id: hexaqual-agents-sync   # Auto-sync .agents/ on post-merge and post-checkout
-      - id: hexaqual-commit-msg    # Enforce Conventional Commits & DCO on commit-msg
-      - id: hexaqual-pre-push      # Run fast sanity check on pre-push
-      - id: hexaqual-iac           # Auto-detecting IaC formatting, linting, & security scan
+      - id: hexaqual-pre-commit-all  # Single-process hexaflow DAG for all pre-commit checks (+ $GITHUB_STEP_SUMMARY)
+      - id: hexaqual-pre-push-all    # Single-process hexaflow DAG for sanity, affected tests, and linter
+      - id: hexaqual-commit-msg      # Enforce Conventional Commits & DCO on commit-msg
+      - id: hexaqual-agents-sync     # Auto-sync .agents/ on post-merge and post-checkout
 ```
+
+All individual hook IDs (`hexaqual-sanity`, `hexaqual-architecture`, `hexaqual-agents`, `hexaqual-iac`, etc.) remain available for granular selection. Works seamlessly with both `pre-commit` and `prek` (`uvx prek run --all-files`).
 
 ---
 
