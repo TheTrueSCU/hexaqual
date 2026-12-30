@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
-from hexaflow import StepContext, TriggerRule, Workflow
+from hexaflow import InMemoryStateStore, StepContext, TriggerRule, Workflow
 
 __all__ = [
     "check",
@@ -31,7 +31,7 @@ def _build_sanity_template_workflow() -> Workflow:
     """
     from hexaqual.domain.sanity_dag import SANITY_PIPELINE_STEPS
 
-    wf = Workflow("sanity_template")
+    wf = Workflow("sanity_template", state_store=InMemoryStateStore())
     seen_stages: set[str] = set()
     for spec in SANITY_PIPELINE_STEPS:
         if spec.stage not in seen_stages:
