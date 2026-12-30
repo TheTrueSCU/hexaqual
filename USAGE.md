@@ -992,6 +992,7 @@ Usage: hexaqual hooks [OPTIONS] COMMAND [ARGS]...
 │             stages.                                                          │
 │ commit-msg  Validate a commit message against Conventional Commits and       │
 │             OpenSSF DCO standards.                                           │
+│ run         Run all applicable hooks for a stage in a single Python process. │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -1088,6 +1089,38 @@ Usage: hexaqual hooks install [OPTIONS]
 │                           'native'.                                          │
 │                           [default: auto]                                    │
 │ --help            <bool>  Show this message and exit.                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+#### `hexaqual hooks run`
+
+```text
+Usage: hexaqual hooks run [OPTIONS] [files]...
+
+ Run all applicable hooks for a stage in a single Python process.
+
+ Args:
+     stage: Lifecycle stage ('pre-commit' or 'pre-push').
+     skip: Optional list of check names to skip.
+     files: Optional changed file paths passed by pre-commit/prek.
+
+ Raises:
+     typer.Exit: With exit code 2 for invalid stage or 1 if any check fails.
+
+ Notes/Architectural Intent:
+     Umbrella entrypoint avoiding repeated ``uv run hexaqual`` startup cost
+     while leaving all individual hook IDs intact.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────╮
+│   files...      <list[str]>  Optional changed file paths used to filter      │
+│                              checks.                                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --stage  -s      <str>        Hook lifecycle stage to run ('pre-commit' or   │
+│                               'pre-push').                                   │
+│                               [default: pre-commit]                          │
+│ --skip           <list[str]>  Check name(s) to skip (repeatable).            │
+│ --help           <bool>       Show this message and exit.                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -1365,7 +1398,8 @@ Usage: hexaqual mutate [OPTIONS] COMMAND [ARGS]...
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ run      Run mutation testing scoped to package or workspace.                │
 │ inspect  Triage and inspect mutation testing results cache or report.        │
-│ plan     Plan an AST-weighted, capacity-capped LPT mutation testing matrix.  │
+│ plan     Plan an AST- or duration-weighted, capacity-capped LPT mutation     │
+│          matrix.                                                             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -1416,7 +1450,7 @@ Usage: hexaqual mutate inspect [OPTIONS]
 ```text
 Usage: hexaqual mutate plan [OPTIONS]
 
- Plan an AST-weighted, capacity-capped LPT mutation testing matrix.
+ Plan an AST- or duration-weighted, capacity-capped LPT mutation matrix.
 
  Args:
      mode: Planning mode ('affected', 'all', 'slices', or 'changed-slices').
@@ -1425,6 +1459,7 @@ Usage: hexaqual mutate plan [OPTIONS]
      root: Source directory for single-package slice modes.
      slices: Maximum number of parallel slices.
      max_weight: Per-slice AST weight cap (0 disables dynamic capping).
+     durations: Optional JSON or JUnit XML durations file.
      github_output: Whether to append outputs to ``$GITHUB_OUTPUT``.
 
  Raises:
@@ -1433,7 +1468,7 @@ Usage: hexaqual mutate plan [OPTIONS]
  Notes/Architectural Intent:
      Single CLI entrypoint consumed both locally for debugging and by the
      ``.github/actions/mutate-plan`` composite action so CI and cluster
-     runners share the exact same AST-weighted LPT slicer.
+     runners share the exact same LPT slicer.
 
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
 │ --mode                 <str>   Planning mode ('affected', 'all', 'slices',   │
@@ -1455,6 +1490,8 @@ Usage: hexaqual mutate plan [OPTIONS]
 │ --max-weight           <int>   Per-slice AST mutation weight cap (0 disables │
 │                                dynamic capping).                             │
 │                                [default: 450]                                │
+│ --durations            <path>  Optional JSON ({path: seconds}) or JUnit XML  │
+│                                file for duration-weighted LPT packing.       │
 │ --github-output        <bool>  Write 'matrix' and 'has_affected' to          │
 │                                $GITHUB_OUTPUT when set.                      │
 │ --help                 <bool>  Show this message and exit.                   │
@@ -2186,10 +2223,12 @@ Usage: hexaqual statements [OPTIONS] COMMAND [ARGS]...
 │ --help        <bool>  Show this message and exit.                            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
-│ check      Validate __all__ declarations across targeted files.              │
-│ fix        Format __all__ declarations in target Python files.               │
-│ check-any  Disallow bare ``Any`` annotations in ``domain/`` and ``ports/``   │
-│            modules.                                                          │
+│ check            Validate __all__ declarations across targeted files.        │
+│ fix              Format __all__ declarations in target Python files.         │
+│ check-any        Disallow bare ``Any`` annotations in ``domain/`` and        │
+│                  ``ports/`` modules.                                         │
+│ check-file-size  Enforce the ``src/`` Python module line ceiling with        │
+│                  conflict-checked overrides.                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -2253,6 +2292,48 @@ Usage: hexaqual statements check-any [OPTIONS] [files]...
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
+#### `hexaqual statements check-file-size`
+
+```text
+Usage: hexaqual statements check-file-size [OPTIONS] [files]...
+
+ Enforce the ``src/`` Python module line ceiling with conflict-checked
+ overrides.
+
+ Args:
+     packages: Optional sequence of package names to inspect.
+     format_type: Output presentation format.
+     files: Optional explicit list of files or directories.
+
+ Raises:
+     typer.Exit: If any file exceeds its limit or has conflicting overrides.
+
+ Notes/Architectural Intent:
+     Driving adapter delegating to file-size inspection with support for
+     ``# hexaqual: max-lines=N`` pragmas and ````
+     in ``pyproject.toml``.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────╮
+│   files...      <list[str]>  Target files or directories.                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --package  -p      <list[str]>  Target package(s).                           │
+│ --format   -f      <str>        Output format (table, json, markdown).       │
+│                                 [default: table]                             │
+│ --help             <bool>       Show this message and exit.                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+#### `hexaqual statements conflict-checked`
+
+```text
+Usage: hexaqual statements [OPTIONS] COMMAND [ARGS]...
+Try 'hexaqual statements --help' for help.
+╭─ Error ──────────────────────────────────────────────────────────────────────╮
+│ No such command 'conflict-checked'.                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
 #### `hexaqual statements fix`
 
 ```text
@@ -2290,6 +2371,8 @@ Usage: hexaqual test [OPTIONS] COMMAND [ARGS]...
 │ --help        <bool>  Show this message and exit.                            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
+│ plan              Plan a duration- or AST-weighted LPT pytest matrix for     │
+│                   GitHub Actions fan-out.                                    │
 │ run               Run pytest suite with dynamic worker allocation and        │
 │                   coverage.                                                  │
 │ bench             Execute microbenchmarks via pytest-benchmark with zero     │
@@ -2306,6 +2389,17 @@ Usage: hexaqual test [OPTIONS] COMMAND [ARGS]...
 │ archon            Generate pytest-archon boundary tests for packages.        │
 │ benchmark-report  Transform pytest-benchmark JSON into Markdown summary and  │
 │                   historical Mermaid line charts.                            │
+│ durations         Manage historical test and mutation duration caches.       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+#### `hexaqual test GitHub`
+
+```text
+Usage: hexaqual test [OPTIONS] COMMAND [ARGS]...
+Try 'hexaqual test --help' for help.
+╭─ Error ──────────────────────────────────────────────────────────────────────╮
+│ No such command 'GitHub'.                                                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -2489,6 +2583,21 @@ Try 'hexaqual test --help' for help.
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
+#### `hexaqual test durations`
+
+```text
+Usage: hexaqual test durations [OPTIONS] COMMAND [ARGS]...
+
+ Manage historical test and mutation duration caches.
+
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --help        <bool>  Show this message and exit.                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Commands ───────────────────────────────────────────────────────────────────╮
+│ merge  Merge per-file JUnit XML or JSON durations into a sorted JSON cache.  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
 #### `hexaqual test fuzz`
 
 ```text
@@ -2551,6 +2660,54 @@ Usage: hexaqual test impact [OPTIONS]
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
 │ --format  -f      <str>   Output presentation format. [default: table]       │
 │ --help            <bool>  Show this message and exit.                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+#### `hexaqual test plan`
+
+```text
+Usage: hexaqual test plan [OPTIONS]
+
+ Plan a duration- or AST-weighted LPT pytest matrix for GitHub Actions fan-out.
+
+ Args:
+     root: Test directory to scan recursively.
+     pattern: Glob pattern matching pytest modules.
+     slices: Maximum number of parallel matrix shards.
+     prefix: Name prefix for generated matrix entries.
+     separator: Join separator for each slice's ``targets`` string.
+     durations: Optional JSON or JUnit XML durations file.
+     github_output: Whether to append outputs to ``$GITHUB_OUTPUT``.
+
+ Raises:
+     typer.BadParameter: If ``slices < 1``.
+
+ Notes/Architectural Intent:
+     Mirrors ``hexaqual mutate plan`` while directing LPT-balanced shards
+     straight to a GitHub Actions ``strategy.matrix`` instead of a remote
+     cluster, cutting sequential E2E/a11y runtime across parallel runners.
+
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --root                 <path>  Directory to scan recursively for pytest      │
+│                                files.                                        │
+│                                [default: tests/e2e]                          │
+│ --pattern              <str>   Glob pattern matching test files under        │
+│                                --root.                                       │
+│                                [default: test_*.py]                          │
+│ --slices               <int>   Maximum number of parallel matrix slices.     │
+│                                [default: 4]                                  │
+│ --prefix               <str>   Slice name prefix (e.g. 'e2e' produces        │
+│                                'e2e-01', 'e2e-02', ...).                     │
+│                                [default: e2e]                                │
+│ --separator            <str>   Separator joining file paths in each slice's  │
+│                                'targets' field.                              │
+│                                [default:  ]                                  │
+│ --durations            <path>  Optional JSON ({path: seconds}) or pytest     │
+│                                JUnit XML file for duration-weighted LPT      │
+│                                packing.                                      │
+│ --github-output        <bool>  Write 'matrix' and 'has_tests' to             │
+│                                $GITHUB_OUTPUT when set.                      │
+│ --help                 <bool>  Show this message and exit.                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -2704,9 +2861,11 @@ Usage: hexaqual workflows [OPTIONS] COMMAND [ARGS]...
 │ --help        <bool>  Show this message and exit.                            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
-│ check  Lint GitHub Actions workflows and composite actions using             │
-│        ``actionlint``.                                                       │
-│ test   Run the 4-tier local GitHub Actions validation pyramid.               │
+│ check   Lint GitHub Actions workflows and composite actions using            │
+│         ``actionlint``.                                                      │
+│ test    Run the 4-tier local GitHub Actions validation pyramid.              │
+│ triage  Generate a concise Gemini root-cause triage summary for a failed CI  │
+│         log.                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -2768,5 +2927,43 @@ Usage: hexaqual workflows test [OPTIONS]
 │ --test-path        <list[str]>  Pytest directories containing                │
 │                                 workflow/action tests.                       │
 │ --help             <bool>       Show this message and exit.                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+#### `hexaqual workflows triage`
+
+```text
+Usage: hexaqual workflows triage [OPTIONS]
+
+ Generate a concise Gemini root-cause triage summary for a failed CI log.
+
+ Args:
+     log_file: Path to the captured failed log output.
+     workflow_name: Display name of the failing workflow.
+     run_url: Optional URL linking to the failing workflow run.
+     model: Gemini model identifier (default ``gemini-3.8-flash``).
+     max_lines: Maximum trailing log lines sent to the API.
+     out: Optional output Markdown path.
+
+ Notes/Architectural Intent:
+     Backs the ``.github/actions/failure-triage`` composite action and always
+     fails open so triage issues never mask or alter the underlying CI status.
+
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ *  --log-file             <path>              Path to the failed GitHub      │
+│                                               Actions log text file.         │
+│                                               [required]                     │
+│    --workflow-name        <str>               Human-readable workflow name.  │
+│                                               [default: Scheduled Workflow]  │
+│    --run-url              <str>               Optional URL to the failing    │
+│                                               GitHub Actions run.            │
+│    --model                <str>               Gemini model identifier.       │
+│                                               [default: gemini-3.8-flash]    │
+│    --max-lines            <int range> [x>=1]  Maximum trailing log lines to  │
+│                                               send.                          │
+│                                               [default: 150]                 │
+│    --out                  <path>              Optional Markdown output file  │
+│                                               path (defaults to stdout).     │
+│    --help                 <bool>              Show this message and exit.    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```

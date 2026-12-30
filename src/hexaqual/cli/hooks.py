@@ -11,6 +11,7 @@ from pathlib import Path
 
 import typer
 
+from hexaqual.adapters.hooks.runner import run_stage_hooks
 from hexaqual.adapters.hooks.service import (
     check_hooks_command,
     install_hooks_command,
@@ -24,6 +25,7 @@ __all__ = [
     "hooks_check",
     "hooks_commit_msg",
     "hooks_install",
+    "hooks_run",
     "hooks_uninstall",
 ]
 
@@ -153,5 +155,50 @@ def hooks_commit_msg(
         require_dco=not no_dco,
         require_conventional=not no_conventional,
     )
+    if exit_code != 0:
+        raise typer.Exit(code=exit_code)
+
+
+@hooks_app.command("run")
+def hooks_run(
+    stage: str = typer.Option(
+        "pre-commit",
+        "--stage",
+        "-s",
+        help="Hook lifecycle stage to run ('pre-commit' or 'pre-push').",
+    ),
+    skip: list[str] | None = typer.Option(
+        None,
+        "--skip",
+        help="Check name(s) to skip (repeatable).",
+    ),
+    files: list[str] | None = typer.Argument(
+        None,
+        help="Optional changed file paths used to filter checks.",
+    ),
+) -> None:
+    """Run all applicable hooks for a stage in a single Python process.
+
+    Args:
+        stage: Lifecycle stage ('pre-commit' or 'pre-push').
+        skip: Optional list of check names to skip.
+        files: Optional changed file paths passed by pre-commit/prek.
+
+    Raises:
+        typer.Exit: With exit code 2 for invalid stage or 1 if any check fails.
+
+    Notes/Architectural Intent:
+        Umbrella entrypoint avoiding repeated ``uv run hexaqual`` startup cost
+        while leaving all individual hook IDs intact.
+    """
+    try:
+        exit_code = run_stage_hooks(
+            stage=stage,
+            files=files or [],
+            skip=skip or [],
+        )
+    except ValueError as err:
+        typer.secho(str(err), fg=typer.colors.RED)
+        raise typer.Exit(code=2) from None
     if exit_code != 0:
         raise typer.Exit(code=exit_code)
