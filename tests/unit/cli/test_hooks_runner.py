@@ -80,6 +80,7 @@ def test_run_stage_hooks_reports_pass_skip_and_fail() -> None:
         files=["src/main.py"],
         checks=ok_checks,
         console=Console(quiet=True),
+        write_summary=False,
     )
     assert code_ok == 0
     assert executed == ["one"]
