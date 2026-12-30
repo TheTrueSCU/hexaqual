@@ -895,7 +895,7 @@ wheels = [
 
 [[package]]
 name = "hexaqual"
-version = "0.22.0"
+version = "0.22.1"
 source = { editable = "." }
 dependencies = [
     { name = "complexipy" },
