@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
-from hexaflow import StepContext, TriggerRule, Workflow
+from hexaflow import InMemoryStateStore, StepContext, TriggerRule, Workflow
 
 __all__ = [
     "check",
@@ -25,75 +25,40 @@ def _build_sanity_template_workflow() -> Workflow:
     """Construct canonical sanity check pipeline DAG template for CLI binding.
 
     Notes/Architectural Intent:
-        Defines the canonical sanity check stages and steps to power dynamic
-        CLI option binding via hexaflow.cli.binder.WorkflowCliBinder.
+        Derives stages, step names, and dependencies from
+        ``hexaqual.domain.sanity_dag.SANITY_PIPELINE_STEPS`` so CLI flags stay
+        in lockstep with ``infra/handlers/governance/sanity.py`` (#152).
     """
-    wf = Workflow("sanity_template")
+    from hexaqual.domain.sanity_dag import SANITY_PIPELINE_STEPS
 
-    @wf.stage("static_checks")
-    @wf.step("lint", trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED)
-    def _lint(ctx: StepContext) -> None:
-        pass
+    wf = Workflow("sanity_template", state_store=InMemoryStateStore())
+    seen_stages: set[str] = set()
+    for spec in SANITY_PIPELINE_STEPS:
+        if spec.stage not in seen_stages:
+            wf.stage(spec.stage)
+            seen_stages.add(spec.stage)
 
-    @wf.step("all_statements", trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED)
-    def _all_statements(ctx: StepContext) -> None:
-        pass
+        def _noop(ctx: StepContext) -> None:
+            pass
 
-    @wf.step("test_parity", trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED)
-    def _test_parity(ctx: StepContext) -> None:
-        pass
-
-    @wf.step("diagrams", trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED)
-    def _diagrams(ctx: StepContext) -> None:
-        pass
-
-    @wf.stage("analysis")
-    @wf.step(
-        "typecheck",
-        depends_on=["lint"],
-        trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED,
-    )
-    def _typecheck(ctx: StepContext) -> None:
-        pass
-
-    @wf.step(
-        "complexity",
-        depends_on=["lint"],
-        trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED,
-    )
-    def _complexity(ctx: StepContext) -> None:
-        pass
-
-    @wf.step(
-        "deptry",
-        depends_on=["lint"],
-        trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED,
-    )
-    def _deptry(ctx: StepContext) -> None:
-        pass
-
-    @wf.stage("verification")
-    @wf.step(
-        "pytest",
-        depends_on=["typecheck", "complexity"],
-        trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED,
-    )
-    def _pytest(ctx: StepContext) -> None:
-        pass
+        wf.step(
+            spec.name,
+            stage=spec.stage,
+            depends_on=list(spec.depends_on),
+            trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED,
+        )(_noop)
 
     return wf
 
 
-sanity_binder = _build_sanity_template_workflow().create_cli_binder(
-    aliases={
-        "lint": ["--skip-ruff"],
-        "all_statements": ["--skip-statements"],
-        "test_parity": ["--skip-parity"],
-        "diagrams": ["--skip-diagrams"],
-        "typecheck": ["--skip-ty"],
-        "pytest": ["--skip-tests"],
-    }
-)
+def _get_sanity_aliases() -> dict[str, list[str]]:
+    """Return skip flag aliases derived from ``SANITY_PIPELINE_STEPS``."""
+    from hexaqual.domain.sanity_dag import SANITY_STEP_ALIASES
+
+    return SANITY_STEP_ALIASES
+
+
+sanity_binder = _build_sanity_template_workflow().create_cli_binder(aliases=_get_sanity_aliases())
 
 
 def _execute_sanity_pipeline(

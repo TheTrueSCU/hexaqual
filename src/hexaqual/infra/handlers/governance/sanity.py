@@ -46,6 +46,11 @@ from hexaqual.domain.iac import (
     IacCheckStatus,
     RunIacAuditCommand,
 )
+from hexaqual.domain.sanity_dag import (
+    SANITY_STEP_BY_NAME,
+    SANITY_STEP_DISPLAY_NAMES,
+    sanity_expected_step_order,
+)
 from hexaqual.infra.dispatcher import CommandDispatcher
 from hexaqual.infra.handlers.governance.checks import _audit_diagram_worker
 
@@ -295,9 +300,9 @@ class RunSanityCheckHandler:
         wf.stage("analysis", execution_mode=stage_mode)
 
         @wf.step(
-            name="typecheck",
-            stage="analysis",
-            depends_on=["lint"],
+            name=SANITY_STEP_BY_NAME["typecheck"].name,
+            stage=SANITY_STEP_BY_NAME["typecheck"].stage,
+            depends_on=list(SANITY_STEP_BY_NAME["typecheck"].depends_on),
             pool=step_pool,
             trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED,
         )
@@ -318,9 +323,9 @@ class RunSanityCheckHandler:
             )
 
         @wf.step(
-            name="complexity",
-            stage="analysis",
-            depends_on=["lint"],
+            name=SANITY_STEP_BY_NAME["complexity"].name,
+            stage=SANITY_STEP_BY_NAME["complexity"].stage,
+            depends_on=list(SANITY_STEP_BY_NAME["complexity"].depends_on),
             pool=step_pool,
             trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED,
         )
@@ -344,9 +349,9 @@ class RunSanityCheckHandler:
         if target.kind == "package":
 
             @wf.step(
-                name="deptry",
-                stage="analysis",
-                depends_on=["lint"],
+                name=SANITY_STEP_BY_NAME["deptry"].name,
+                stage=SANITY_STEP_BY_NAME["deptry"].stage,
+                depends_on=list(SANITY_STEP_BY_NAME["deptry"].depends_on),
                 pool=step_pool,
                 trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED,
             )
@@ -369,9 +374,9 @@ class RunSanityCheckHandler:
         """Register Stage 3 pytest verification on the workflow."""
 
         @wf.step(
-            name="pytest",
-            stage="verification",
-            depends_on=["typecheck", "complexity"],
+            name=SANITY_STEP_BY_NAME["pytest"].name,
+            stage=SANITY_STEP_BY_NAME["pytest"].stage,
+            depends_on=list(SANITY_STEP_BY_NAME["pytest"].depends_on),
             trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED,
         )
         def _pytest(ctx: StepContext) -> CheckResult:
@@ -390,21 +395,8 @@ class RunSanityCheckHandler:
         target: SanityTarget,
     ) -> list[CheckResult]:
         """Collect and order CheckResult outcomes from workflow state."""
-        expected_step_order = ["lint", "typecheck", "complexity", "all_statements"]
-        if target.kind == "package":
-            expected_step_order.extend(["test_parity", "diagrams", "deptry"])
-        expected_step_order.append("pytest")
-
-        step_display_names = {
-            "lint": "Ruff Lint/Format",
-            "typecheck": "Ty Typecheck",
-            "complexity": "Cognitive Complexity",
-            "all_statements": "__all__ Integrity",
-            "test_parity": "Test Parity",
-            "diagrams": "Architecture Diagrams",
-            "deptry": "Deptry Audit",
-            "pytest": "Pytest Suite",
-        }
+        expected_step_order = sanity_expected_step_order(target.kind)
+        step_display_names = SANITY_STEP_DISPLAY_NAMES
 
         results: list[CheckResult] = []
         for step_name in expected_step_order:
