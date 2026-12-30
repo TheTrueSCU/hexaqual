@@ -16,6 +16,7 @@ from hexaqual.cli.options import format_option, resolve_format
 __all__ = [
     "blog_app",
     "docs_app",
+    "docs_audit",
     "docs_blog_medium",
     "docs_drift",
     "docs_links",
@@ -270,3 +271,122 @@ def docs_publish(
     exit_code = presenter.present_medium_publish(report)
     if exit_code != 0:
         raise typer.Exit(code=exit_code)
+
+
+@docs_app.command("audit")
+def docs_audit(
+    skip: list[str] | None = typer.Option(
+        None,
+        "--skip",
+        help="Doc audit check(s) to skip: usage, links, drift (repeatable).",
+    ),
+    root: Path | None = typer.Option(None, "--root", help="Workspace root directory."),
+    summary_file: Path | None = typer.Option(
+        None,
+        "--summary-file",
+        help="Optional Markdown file path to append results (defaults to $GITHUB_STEP_SUMMARY).",
+    ),
+    summary: bool = typer.Option(
+        True,
+        "--summary/--no-summary",
+        help="Append Markdown table to --summary-file or $GITHUB_STEP_SUMMARY when set.",
+    ),
+) -> None:
+    """Run usage, links, and drift doc audits concurrently via a hexaflow DAG.
+
+    Args:
+        skip: Optional check names to exclude (``usage``, ``links``, ``drift``).
+        root: Optional workspace root directory override.
+        summary_file: Optional explicit path for Markdown step summary output.
+        summary: Whether to emit Markdown summary when destination is configured.
+
+    Raises:
+        typer.Exit: With exit code 1 if any executed doc audit check fails.
+
+    Notes/Architectural Intent:
+        Fans out independent documentation audits concurrently in-process via
+        ``hexaflow.Workflow`` (``StageExecutionMode.CONCURRENT_ALL`` +
+        ``ExecutionPool.THREAD``) and reuses ``hooks_runner`` summary helpers (#151).
+    """
+    import time
+    from collections.abc import Callable
+
+    from hexaflow import (
+        ExecutionPool,
+        InMemoryStateStore,
+        StageExecutionMode,
+        StepContext,
+        TriggerRule,
+        Workflow,
+    )
+    from rich.console import Console
+    from rich.table import Table
+
+    from hexaqual.cli.hooks_runner import (
+        HookCheckResult,
+        format_markdown_summary,
+        write_step_summary,
+    )
+
+    skip_set = {s.strip().lower() for s in (skip or [])}
+    checks: tuple[tuple[str, Callable[[], None]], ...] = (
+        ("usage", lambda: docs_usage(check_only=True, fix=False, package=None, root=root)),
+        ("links", lambda: docs_links(path=None, format_type="table", root=root)),
+        ("drift", lambda: docs_drift(path=None, fix=False, format_type="table", root=root)),
+    )
+    collected: dict[str, HookCheckResult] = {}
+
+    with Workflow("hexaqual-docs-audit", state_store=InMemoryStateStore()) as wf:
+        wf.stage("docs_checks", execution_mode=StageExecutionMode.CONCURRENT_ALL)
+        for name, runner in checks:
+
+            def _make_step(
+                _name: str,
+                _runner: Callable[[], None],
+            ) -> Callable[[StepContext], HookCheckResult]:
+                def _step(ctx: StepContext) -> HookCheckResult:
+                    _ = ctx
+                    if _name in skip_set:
+                        res = HookCheckResult(_name, "SKIP", 0.0, "Skipped via --skip")
+                        collected[_name] = res
+                        return res
+                    start = time.monotonic()
+                    try:
+                        _runner()
+                    except (typer.Exit, Exception) as exc:
+                        code = getattr(exc, "exit_code", None)
+                        if code in (0, None) and isinstance(exc, typer.Exit):
+                            res = HookCheckResult(_name, "PASS", time.monotonic() - start)
+                        else:
+                            detail = f"exited with status {code}" if code is not None else str(exc)
+                            res = HookCheckResult(_name, "FAIL", time.monotonic() - start, detail)
+                    else:
+                        res = HookCheckResult(_name, "PASS", time.monotonic() - start)
+                    collected[_name] = res
+                    return res
+
+                return _step
+
+            wf.step(
+                name=name,
+                stage="docs_checks",
+                pool=ExecutionPool.THREAD,
+                trigger_rule=TriggerRule.ALL_SUCCESS_OR_SKIPPED,
+            )(_make_step(name, runner))
+
+        wf.run()
+
+    ordered = [collected[name] for name, _ in checks if name in collected]
+    console = Console()
+    table = Table(title="Hexaqual Docs Audit")
+    table.add_column("Check", style="cyan")
+    table.add_column("Status")
+    table.add_column("Duration", justify="right")
+    table.add_column("Details")
+    for res in ordered:
+        table.add_row(res.name, res.status, f"{res.duration_s:.2f}s", res.details)
+    console.print(table)
+    if summary:
+        write_step_summary(format_markdown_summary(ordered, "docs-audit"), path=summary_file)
+    if any(res.status == "FAIL" for res in ordered):
+        raise typer.Exit(code=1)
