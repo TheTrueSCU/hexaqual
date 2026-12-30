@@ -173,3 +173,26 @@ def test_docs_drift_failure() -> None:
     ):
         res = runner.invoke(docs_app, ["drift"])
         assert res.exit_code == 1
+
+
+def test_docs_audit_runs_concurrent_dag_and_respects_skip() -> None:
+    """Verify docs audit runs via hexaflow DAG, honors --skip, and fails on error."""
+    with (
+        patch("hexaqual.cli.docs.docs_usage") as mock_usage,
+        patch("hexaqual.cli.docs.docs_links") as mock_links,
+        patch("hexaqual.cli.docs.docs_drift") as mock_drift,
+    ):
+        res_ok = runner.invoke(docs_app, ["audit", "--skip", "drift", "--no-summary"])
+        assert res_ok.exit_code == 0, res_ok.output
+        mock_usage.assert_called_once()
+        mock_links.assert_called_once()
+        mock_drift.assert_not_called()
+
+    with (
+        patch("hexaqual.cli.docs.docs_usage"),
+        patch("hexaqual.cli.docs.docs_links", side_effect=RuntimeError("broken link")),
+        patch("hexaqual.cli.docs.docs_drift"),
+    ):
+        res_fail = runner.invoke(docs_app, ["audit", "--no-summary"])
+        assert res_fail.exit_code == 1
+        assert "FAIL" in res_fail.output

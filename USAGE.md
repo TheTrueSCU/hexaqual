@@ -503,6 +503,8 @@ Usage: hexaqual docs [OPTIONS] COMMAND [ARGS]...
 │ drift    Audit documentation prose for data drift against codebase schemas   │
 │          and constants.                                                      │
 │ publish  Syndicate or publish documentation articles to DEV.to / Medium.     │
+│ audit    Run usage, links, and drift doc audits concurrently via a hexaflow  │
+│          DAG.                                                                │
 │ blog     Blog publishing and Medium syndication commands.                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
@@ -514,6 +516,45 @@ Usage: hexaqual docs [OPTIONS] COMMAND [ARGS]...
 Try 'hexaqual docs --help' for help.
 ╭─ Error ──────────────────────────────────────────────────────────────────────╮
 │ No such command 'and'.                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+#### `hexaqual docs audit`
+
+```text
+Usage: hexaqual docs audit [OPTIONS]
+
+ Run usage, links, and drift doc audits concurrently via a hexaflow DAG.
+
+ Args:
+     skip: Optional check names to exclude (``usage``, ``links``, ``drift``).
+     root: Optional workspace root directory override.
+     summary_file: Optional explicit path for Markdown step summary output.
+     summary: Whether to emit Markdown summary when destination is configured.
+
+ Raises:
+     typer.Exit: With exit code 1 if any executed doc audit check fails.
+
+ Notes/Architectural Intent:
+     Fans out independent documentation audits concurrently in-process via
+     ``hexaflow.Workflow`` (``StageExecutionMode.CONCURRENT_ALL`` +
+     ``ExecutionPool.THREAD``) and reuses ``hooks_runner`` summary helpers
+ (#151).
+
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --skip                            <list[str]>  Doc audit check(s) to skip:   │
+│                                                usage, links, drift           │
+│                                                (repeatable).                 │
+│ --root                            <path>       Workspace root directory.     │
+│ --summary-file                    <path>       Optional Markdown file path   │
+│                                                to append results (defaults   │
+│                                                to $GITHUB_STEP_SUMMARY).     │
+│ --summary         --no-summary    <bool>       Append Markdown table to      │
+│                                                --summary-file or             │
+│                                                $GITHUB_STEP_SUMMARY when     │
+│                                                set.                          │
+│                                                [default: summary]            │
+│ --help                            <bool>       Show this message and exit.   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
