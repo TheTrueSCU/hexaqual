@@ -10,6 +10,7 @@ Notes/Architectural Intent:
 
 from __future__ import annotations
 
+import inspect
 import re
 import time
 from collections.abc import Callable, Sequence
@@ -19,6 +20,7 @@ import click
 import typer
 from rich.console import Console
 from rich.table import Table
+from typer.models import ArgumentInfo, OptionInfo
 
 __all__ = [
     "filter_checks_for_files",
@@ -60,9 +62,15 @@ class HookCheckResult:
 
 
 def _invoke_typer_fn(fn: Callable[..., object], **kwargs: object) -> None:
-    """Invoke a Typer command function in-process, normalizing exit codes."""
+    """Invoke a Typer command function in-process, unwrapping Option/Argument defaults."""
+    resolved: dict[str, object] = {}
+    for name, param in inspect.signature(fn).parameters.items():
+        if name in kwargs:
+            resolved[name] = kwargs[name]
+        elif isinstance(param.default, (OptionInfo, ArgumentInfo)):
+            resolved[name] = param.default.default
     try:
-        fn(**kwargs)
+        fn(**resolved)
     except (typer.Exit, click.exceptions.Exit) as exc:
         code = getattr(exc, "exit_code", 0)
         if code not in (0, None):
@@ -113,7 +121,7 @@ def _run_extras(_files: list[str]) -> None:
 def _run_usage_docs(_files: list[str]) -> None:
     from hexaqual.cli.docs import docs_usage
 
-    _invoke_typer_fn(docs_usage, check=True, fix=False)
+    _invoke_typer_fn(docs_usage, check_only=True, fix=False)
 
 
 def _run_agents(_files: list[str]) -> None:
@@ -131,13 +139,15 @@ def _run_iac(_files: list[str]) -> None:
 def _run_workflows(files: list[str]) -> None:
     from hexaqual.cli.workflows import workflows_check
 
-    _invoke_typer_fn(workflows_check, files=files)
+    _invoke_typer_fn(workflows_check, paths=files)
 
 
 def _run_affected_tests(_files: list[str]) -> None:
     from hexaqual.cli.test import test_run
 
-    _invoke_typer_fn(test_run, affected=True, unit=True, numprocesses="auto")
+    ctx = click.Context(click.Command("run"))
+    ctx.args = []
+    _invoke_typer_fn(test_run, ctx=ctx, affected=True, unit=True)
 
 
 def _run_linter(files: list[str]) -> None:

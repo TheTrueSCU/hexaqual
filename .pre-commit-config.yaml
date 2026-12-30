@@ -33,40 +33,16 @@ repos:
 
   - repo: local
     hooks:
-      - id: hexaqual-sanity
-        name: hexaqual sanity check
-        entry: uv run hexaqual sanity -a --skip-tests --skip-diagrams
+      - id: hexaqual-pre-commit-all
+        name: hexaqual umbrella pre-commit checks
+        entry: uv run hexaqual hooks run --stage pre-commit
         language: system
-        pass_filenames: false
-      - id: hexaqual-domain-any
-        name: hexaqual domain/ports Any gate
-        entry: uv run hexaqual statements check-any
-        language: system
-        files: /(domain|ports)/.*\.py$
+        stages: [pre-commit]
         pass_filenames: true
-      - id: hexaqual-file-size
-        name: hexaqual src/ file-size gate
-        entry: uv run hexaqual statements check-file-size
-        language: system
-        files: src/.*\.py$
-        pass_filenames: true
-      - id: hexaqual-pre-push
-        name: hexaqual pre-push sanity gate
-        entry: uv run hexaqual sanity -a --skip-tests --skip-diagrams
+      - id: hexaqual-pre-push-all
+        name: hexaqual umbrella pre-push checks
+        entry: uv run hexaqual hooks run --stage pre-push
         language: system
         stages: [pre-push]
         always_run: true
         pass_filenames: false
-      - id: hexaqual-pre-push-tests
-        name: hexaqual pre-push affected unit tests
-        entry: uv run hexaqual test run -A -U -n auto
-        language: system
-        stages: [pre-push]
-        always_run: true
-        pass_filenames: false
-      - id: hexaqual-workflows
-        name: hexaqual GitHub Actions workflow lint (actionlint)
-        entry: uv run hexaqual workflows check
-        language: system
-        files: ^(\.github/workflows/.*\.ya?ml|\.github/actions/.*/action\.ya?ml|action\.ya?ml)$
-        pass_filenames: true
