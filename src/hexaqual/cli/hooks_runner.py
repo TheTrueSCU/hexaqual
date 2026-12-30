@@ -270,10 +270,14 @@ def filter_checks_for_files(
         the check was skipped.
     """
     skipped = skip or set()
+    in_ci = os.environ.get("CI", "").strip().lower() in ("1", "true")
     normalized_files = [f.replace("\\", "/") for f in files]
     selected: list[tuple[HookCheckSpec, list[str] | None]] = []
     for spec in checks:
         if spec.name in skipped:
+            selected.append((spec, None))
+            continue
+        if spec.name == "agents" and in_ci:
             selected.append((spec, None))
             continue
         if spec.file_pattern is None:

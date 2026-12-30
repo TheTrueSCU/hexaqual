@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.22.1 (2026-12-30)
+
+### Fixes
+* **Auto-skip `agents` in Umbrella Hooks on Fresh CI Checkouts**:
+  - Updated `filter_checks_for_files()` in `src/hexaqual/cli/hooks_runner.py` to skip the `agents` check when `CI=true`/`1` (since `hexaqual`-managed `.agents/*` assets are intentionally gitignored downstream and synced locally via `post-merge`/`post-checkout`). Keeps `agents` 100% active locally across all repos.
+
 ## v0.22.0 (2026-12-30)
 
 ### Features

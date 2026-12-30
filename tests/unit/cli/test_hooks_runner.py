@@ -57,6 +57,25 @@ def test_filter_checks_for_files_matches_patterns_and_skips() -> None:
     assert no_match_by_name["py-only"] is None
 
 
+def test_filter_checks_skips_agents_in_ci_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify managed .agents check stays active locally and auto-skips in CI."""
+    checks = [
+        HookCheckSpec(
+            "agents",
+            "pre-commit",
+            lambda _f: None,
+            file_pattern=r"^(\.agents/.*|pyproject\.toml|uv\.lock)$",
+        ),
+    ]
+    monkeypatch.delenv("CI", raising=False)
+    local_plan = {s.name: m for s, m in filter_checks_for_files(checks, ["pyproject.toml"])}
+    assert local_plan["agents"] == ["pyproject.toml"]
+
+    monkeypatch.setenv("CI", "true")
+    ci_plan = {s.name: m for s, m in filter_checks_for_files(checks, ["pyproject.toml"])}
+    assert ci_plan["agents"] is None
+
+
 def test_run_stage_hooks_reports_pass_skip_and_fail() -> None:
     """Verify umbrella runner returns 0 on pass and 1 on failure."""
     executed: list[str] = []
