@@ -382,6 +382,26 @@ def gh_ci_duration(
     pr: str | None = typer.Option(
         None, "--pr", help="Optional pull request number to post/update in-place status comment."
     ),
+    async_mode: bool = typer.Option(
+        False,
+        "--async-mode",
+        help="Label dispatched mutation jobs as Submitted (Async) until finalized.",
+    ),
+    async_status: str | None = typer.Option(
+        None,
+        "--async-status",
+        help="Optional terminal status from an async/cluster callback (e.g. COMPLETED, FAILED).",
+    ),
+    async_summary: str | None = typer.Option(
+        None,
+        "--async-summary",
+        help="Optional concise summary text from an async/cluster callback.",
+    ),
+    async_results_json: str | None = typer.Option(
+        None,
+        "--async-results-json",
+        help="Optional inline JSON array or file path of per-slice async/cluster results.",
+    ),
 ) -> None:
     """Analyze CI pipeline execution durations and render historical Mermaid trend charts.
 
@@ -392,6 +412,10 @@ def gh_ci_duration(
         summary: Whether to append report to $GITHUB_STEP_SUMMARY.
         run_id: Optional explicit run databaseId.
         pr: Optional pull request number to post/update in-place status comment.
+        async_mode: Whether dispatched mutation jobs are still running asynchronously.
+        async_status: Optional terminal status from an async/cluster callback.
+        async_summary: Optional summary string from an async/cluster callback.
+        async_results_json: Optional inline JSON array or path to per-slice results.
 
     Raises:
         typer.Exit: If GitHub CLI invocation encounters critical errors.
@@ -406,14 +430,23 @@ def gh_ci_duration(
         fetch_ci_history,
         fetch_current_run_jobs,
         generate_ci_duration_markdown,
+        parse_async_results,
         post_or_update_pr_comment,
     )
 
     console = Console()
     current_run = fetch_current_run_jobs(run_id=run_id)
     history_runs = fetch_ci_history(workflow=workflow, branch=branch, limit=limit)
+    async_results = parse_async_results(async_results_json)
 
-    markdown = generate_ci_duration_markdown(current_run, history_runs)
+    markdown = generate_ci_duration_markdown(
+        current_run,
+        history_runs,
+        async_mode=async_mode,
+        async_status=async_status,
+        async_summary=async_summary,
+        async_results=async_results,
+    )
     console.print(markdown)
 
     if summary:
