@@ -291,3 +291,11 @@ def test_generate_ci_duration_markdown_async_submitted_and_finalized() -> None:
     assert "`Timeout after 2400s`" in final_md
     assert "2m 05s" in final_md
     assert "⏳ Submitted (Async)" not in final_md
+
+
+def test_format_job_duration_clamps_negative_clock_skew() -> None:
+    """Completed jobs with backwards clock skew return 0s instead of elapsed wall clock."""
+    from hexaqual.adapters.github.ci_duration import _format_job_duration
+
+    assert _format_job_duration("2027-01-02T06:25:35Z", "2027-01-02T06:25:34Z") == "0s"
+    assert _format_job_duration("2027-01-02T06:25:35Z", "2027-01-02T06:25:35Z") == "0s"

@@ -297,8 +297,7 @@ def _format_job_duration(started_at: str | None, completed_at: str | None) -> st
         if completed_at:
             c_dt = _parse_iso(completed_at)
             sec = (c_dt - s_dt).total_seconds()
-            if sec > 0:
-                return format_duration(sec)
+            return format_duration(max(0, sec))
         now_dt = datetime.now(UTC)
         elapsed = max(1, int((now_dt - s_dt).total_seconds()))
         return format_duration(elapsed)
