@@ -807,6 +807,12 @@ Usage: hexaqual gh ci-duration [OPTIONS]
      summary: Whether to append report to $GITHUB_STEP_SUMMARY.
      run_id: Optional explicit run databaseId.
      pr: Optional pull request number to post/update in-place status comment.
+     async_mode: Whether dispatched mutation jobs are still running
+ asynchronously.
+     async_status: Optional terminal status from an async/cluster callback.
+     async_summary: Optional summary string from an async/cluster callback.
+     async_results_json: Optional inline JSON array or path to per-slice
+ results.
 
  Raises:
      typer.Exit: If GitHub CLI invocation encounters critical errors.
@@ -817,15 +823,28 @@ Usage: hexaqual gh ci-duration [OPTIONS]
  charts.
 
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --workflow  -w      <str>   Workflow name or filename. [default: CI]         │
-│ --branch    -b      <str>   Git branch name. [default: main]                 │
-│ --limit     -l      <int>   Number of historical runs to query.              │
-│                             [default: 10]                                    │
-│ --summary   -s      <bool>  Append report directly to $GITHUB_STEP_SUMMARY.  │
-│ --run-id            <str>   Explicit GitHub Actions run databaseId.          │
-│ --pr                <str>   Optional pull request number to post/update      │
-│                             in-place status comment.                         │
-│ --help              <bool>  Show this message and exit.                      │
+│ --workflow            -w      <str>   Workflow name or filename.             │
+│                                       [default: CI]                          │
+│ --branch              -b      <str>   Git branch name. [default: main]       │
+│ --limit               -l      <int>   Number of historical runs to query.    │
+│                                       [default: 10]                          │
+│ --summary             -s      <bool>  Append report directly to              │
+│                                       $GITHUB_STEP_SUMMARY.                  │
+│ --run-id                      <str>   Explicit GitHub Actions run            │
+│                                       databaseId.                            │
+│ --pr                          <str>   Optional pull request number to        │
+│                                       post/update in-place status comment.   │
+│ --async-mode                  <bool>  Label dispatched mutation jobs as      │
+│                                       Submitted (Async) until finalized.     │
+│ --async-status                <str>   Optional terminal status from an       │
+│                                       async/cluster callback (e.g.           │
+│                                       COMPLETED, FAILED).                    │
+│ --async-summary               <str>   Optional concise summary text from an  │
+│                                       async/cluster callback.                │
+│ --async-results-json          <str>   Optional inline JSON array or file     │
+│                                       path of per-slice async/cluster        │
+│                                       results.                               │
+│ --help                        <bool>  Show this message and exit.            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
