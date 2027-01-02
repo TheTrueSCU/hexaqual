@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.23.0 (2027-01-01)
+
+### Features
+* **Async / Cluster Slice Result Reporting in `ci-duration` (`#160`)**:
+  - Added repo- and engine-agnostic `--async-mode`, `--async-status`, `--async-summary`, and `--async-results-json` flags to `hexaqual gh ci-duration` (`src/hexaqual/cli/gh.py`, `src/hexaqual/adapters/github/ci_duration.py`).
+  - Labels dispatched `Mutation Testing` jobs as `⏳ Submitted (Async)` during Part 1 before finalization, renders a `#### 🛰️ Async / Cluster Execution Results` table (`Slice | Duration | Status | Error`) in `$GITHUB_STEP_SUMMARY` and sticky PR comments, and flips the top header to failed on terminal failure/cancellation.
+* **Concurrent `hexaflow` DAG Docs Audit (`#159`, `#151`)**:
+  - Added concurrent `hexaflow` DAG execution for `hexaqual docs` audits (`src/hexaqual/cli/docs.py`, `USAGE.md`).
+
 ## v0.22.1 (2026-12-30)
 
 ### Fixes
