@@ -237,3 +237,57 @@ def test_post_or_update_pr_comment_patch() -> None:
         patch_args = mock_run.call_args_list[1][0][0]
         assert "PATCH" in patch_args
         assert "repos/org/repo/issues/comments/98765" in patch_args
+
+
+def test_generate_ci_duration_markdown_async_submitted_and_finalized() -> None:
+    """Verify async-mode badges and finalized per-slice results rendering."""
+    from hexaqual.adapters.github.ci_duration import parse_async_results
+
+    current_data = {
+        "createdAt": "2026-10-26T12:00:00Z",
+        "updatedAt": "2026-10-26T12:03:00Z",
+        "jobs": [
+            {
+                "name": "Mutation Testing (hexaqueue_core)",
+                "status": "completed",
+                "conclusion": "success",
+                "startedAt": "2026-10-26T12:00:10Z",
+                "completedAt": "2026-10-26T12:00:30Z",
+            },
+        ],
+    }
+
+    submitted_md = generate_ci_duration_markdown(current_data, [], async_mode=True)
+    assert "⏳ Submitted (Async)" in submitted_md
+    assert "✅ Passed" not in submitted_md
+
+    raw_slices = json.dumps(
+        [
+            {"id": "slice-0", "status": "COMPLETED", "duration_seconds": 42},
+            {
+                "id": "slice-1",
+                "status": "FAILED",
+                "duration_seconds": 125,
+                "error": "Timeout after 2400s",
+            },
+        ]
+    )
+    parsed = parse_async_results(raw_slices)
+    assert len(parsed) == 2
+    assert parse_async_results("not-json") == []
+
+    final_md = generate_ci_duration_markdown(
+        current_data,
+        [],
+        async_mode=True,
+        async_status="FAILED",
+        async_summary="1/2 slices failed",
+        async_results=parsed,
+    )
+    assert "### ❌ CI Pipeline Execution & Duration Breakdown (Failed)" in final_md
+    assert "#### 🛰️ Async / Cluster Execution Results" in final_md
+    assert "`slice-0`" in final_md
+    assert "`slice-1`" in final_md
+    assert "`Timeout after 2400s`" in final_md
+    assert "2m 05s" in final_md
+    assert "⏳ Submitted (Async)" not in final_md

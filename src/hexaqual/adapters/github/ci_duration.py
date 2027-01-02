@@ -26,6 +26,7 @@ __all__ = [
     "fetch_current_run_jobs",
     "format_duration",
     "generate_ci_duration_markdown",
+    "parse_async_results",
     "post_or_update_pr_comment",
 ]
 
@@ -185,6 +186,102 @@ def _format_job_status_badge(conclusion: str, status: str) -> str:
     if conclusion == "cancelled":
         return "🛑 Cancelled"
     return f"⏳ {status.capitalize()}"
+
+
+def _format_async_status_badge(status: str) -> str:
+    """Format status badge for an async/cluster run or slice."""
+    norm = status.strip().upper()
+    if norm in ("COMPLETED", "SUCCEEDED", "PASSED", "SUCCESS"):
+        return "✅ Passed"
+    if norm in ("FAILED", "FAILURE", "ERROR", "TIMED_OUT"):
+        return "❌ Failed"
+    if norm in ("CANCELLED", "CANCELED"):
+        return "🛑 Cancelled"
+    if norm == "SKIPPED":
+        return "⏭️ Skipped"
+    return f"⏳ {norm.capitalize() if norm else 'Pending'}"
+
+
+def _is_async_failed_status(status: str | None) -> bool:
+    """Return True when an async terminal status represents a failure or cancellation."""
+    if not status:
+        return False
+    return status.strip().upper() in (
+        "FAILED",
+        "FAILURE",
+        "ERROR",
+        "TIMED_OUT",
+        "CANCELLED",
+        "CANCELED",
+    )
+
+
+def _is_async_submitted_job(job_name: str, conclusion: str) -> bool:
+    """Return True for successful Part 1 jobs that only dispatched async cluster work."""
+    return conclusion == "success" and "mutation testing" in job_name.lower()
+
+
+def parse_async_results(raw: str | None) -> list[dict[str, Any]]:
+    """Parse async/cluster slice results from an inline JSON string or file path.
+
+    Args:
+        raw: Optional inline JSON array string or path to a JSON file.
+
+    Returns:
+        List of slice result dictionaries, or an empty list if absent or invalid.
+
+    Notes/Architectural Intent:
+        Degrades gracefully on missing or malformed payloads so CI duration
+        summaries never fail the reporting step.
+    """
+    if not raw or not raw.strip():
+        return []
+    text = raw.strip()
+    try:
+        if os.path.isfile(text):
+            with open(text, encoding="utf-8") as f:
+                text = f.read()
+        data = json.loads(text)
+    except Exception:
+        return []
+    if not isinstance(data, list):
+        return []
+    return [item for item in data if isinstance(item, dict)]
+
+
+def _render_async_results_section(
+    async_status: str | None,
+    async_summary: str | None,
+    async_results: list[dict[str, Any]] | None,
+) -> list[str]:
+    """Generate Markdown section summarizing finalized async/cluster execution."""
+    if not async_status and not async_summary and not async_results:
+        return []
+    lines: list[str] = ["#### 🛰️ Async / Cluster Execution Results", ""]
+    if async_status:
+        badge = _format_async_status_badge(async_status)
+        lines.append(f"**Overall Status:** {badge} (`{async_status.strip().upper()}`)")
+    if async_summary:
+        lines.append(f"**Summary:** {async_summary.strip()}")
+    if async_status or async_summary:
+        lines.append("")
+
+    if async_results:
+        lines.extend(["| Slice | Duration | Status | Error |", "|---|---|---|---|"])
+        for entry in async_results:
+            slice_id = str(entry.get("id") or entry.get("slice_id") or "unknown")
+            dur_raw = entry.get("duration_seconds")
+            dur_str = (
+                format_duration(float(dur_raw))
+                if isinstance(dur_raw, int | float) and dur_raw >= 0
+                else "—"
+            )
+            status_str = _format_async_status_badge(str(entry.get("status") or ""))
+            raw_err = str(entry.get("error") or "").replace("\n", " ").replace("|", "\\|").strip()
+            err_str = f"`{raw_err[:120]}`" if raw_err else "—"
+            lines.append(f"| `{slice_id}` | {dur_str} | {status_str} | {err_str} |")
+        lines.append("")
+    return lines
 
 
 def _format_job_duration(started_at: str | None, completed_at: str | None) -> str:
@@ -469,7 +566,13 @@ def post_or_update_pr_comment(
         return False
 
 
-def _process_single_job(j: dict[str, Any], any_failed: bool) -> tuple[str, dict[str, str]]:
+def _process_single_job(
+    j: dict[str, Any],
+    any_failed: bool,
+    *,
+    async_mode: bool = False,
+    async_status: str | None = None,
+) -> tuple[str, dict[str, str]]:
     """Format table row and processed metadata for a single workflow job."""
     j_name = j.get("name", "Unknown Job")
     j_status = j.get("status", "unknown")
@@ -478,7 +581,10 @@ def _process_single_job(j: dict[str, Any], any_failed: bool) -> tuple[str, dict[
         j_concl = "failure" if any_failed else "success"
         j_status = "completed"
     dur_str = _format_job_duration(j.get("startedAt"), j.get("completedAt"))
-    icon = _format_job_status_badge(j_concl, j_status)
+    if async_mode and not async_status and _is_async_submitted_job(j_name, j_concl):
+        icon = "⏳ Submitted (Async)"
+    else:
+        icon = _format_job_status_badge(j_concl, j_status)
     row = f"| `{j_name}` | {dur_str} | {icon} |"
     info = {
         "name": j_name,
@@ -490,7 +596,11 @@ def _process_single_job(j: dict[str, Any], any_failed: bool) -> tuple[str, dict[
 
 
 def _render_jobs_table(
-    jobs: list[dict[str, Any]], any_failed: bool
+    jobs: list[dict[str, Any]],
+    any_failed: bool,
+    *,
+    async_mode: bool = False,
+    async_status: str | None = None,
 ) -> tuple[list[str], list[dict[str, str]]]:
     """Generate Markdown duration table rows and processed jobs list."""
     if not jobs:
@@ -498,7 +608,9 @@ def _render_jobs_table(
     table_lines: list[str] = ["| Job / Stage | Duration | Status |", "|---|---|---|"]
     processed: list[dict[str, str]] = []
     for j in jobs:
-        row, info = _process_single_job(j, any_failed)
+        row, info = _process_single_job(
+            j, any_failed, async_mode=async_mode, async_status=async_status
+        )
         table_lines.append(row)
         processed.append(info)
     table_lines.append("")
@@ -509,6 +621,11 @@ def generate_ci_duration_markdown(
     current_run_data: dict[str, Any] | None,
     history_runs: list[CiRunMetric] | None = None,
     workflow_path: str = ".github/workflows/ci.yml",
+    *,
+    async_mode: bool = False,
+    async_status: str | None = None,
+    async_summary: str | None = None,
+    async_results: list[dict[str, Any]] | None = None,
 ) -> str:
     """Generate GitHub Flavored Markdown summary report for CI durations.
 
@@ -516,12 +633,20 @@ def generate_ci_duration_markdown(
         current_run_data: Execution data for the current run.
         history_runs: List of historical CI runs for trend line charting.
         workflow_path: Optional path to the workflow YAML file.
+        async_mode: When True and ``async_status`` is unset, label dispatched
+            mutation jobs as ``Submitted (Async)`` instead of ``Passed``.
+        async_status: Optional terminal status from an async/cluster callback.
+        async_summary: Optional concise summary text from the async callback.
+        async_results: Optional list of per-slice result dicts (``id``, ``status``,
+            ``duration_seconds``, ``error``).
 
     Returns:
         Markdown string suitable for $GITHUB_STEP_SUMMARY and PR comments.
     """
     jobs = current_run_data.get("jobs", []) if current_run_data else []
-    any_failed = any(j.get("conclusion") in ("failure", "timed_out", "cancelled") for j in jobs)
+    any_failed = any(
+        j.get("conclusion") in ("failure", "timed_out", "cancelled") for j in jobs
+    ) or _is_async_failed_status(async_status)
     header = (
         "### ❌ CI Pipeline Execution & Duration Breakdown (Failed)"
         if any_failed
@@ -529,8 +654,14 @@ def generate_ci_duration_markdown(
     )
     lines: list[str] = [header, ""]
 
-    table_lines, processed_jobs = _render_jobs_table(jobs, any_failed)
+    table_lines, processed_jobs = _render_jobs_table(
+        jobs, any_failed, async_mode=async_mode, async_status=async_status
+    )
     lines.extend(table_lines)
+
+    async_lines = _render_async_results_section(async_status, async_summary, async_results)
+    if async_lines:
+        lines.extend(async_lines)
 
     total_wall_clock = _calculate_wall_clock(current_run_data)
     if total_wall_clock:
